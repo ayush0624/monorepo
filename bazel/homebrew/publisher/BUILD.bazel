@@ -1,0 +1,21 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "publisher",
+    srcs = [
+        "bottle.go",
+        "command.go",
+        "publisher.go",
+    ],
+    embedsrcs = ["formula.rb.tmpl"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew/publisher",
+    visibility = ["//visibility:public"],
+    deps = ["@com_github_spf13_cobra//:cobra"],
+)
+
+go_test(
+    name = "publisher_test",
+    srcs = ["publisher_test.go"],
+    embed = [":publisher"],
+    deps = ["@com_github_stretchr_testify//suite"],
+)

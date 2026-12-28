@@ -1,0 +1,16 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "runfiles",
+    srcs = ["runfiles.go"],
+    importpath = "github.com/ayush0624/monorepo/common/go/runfiles",
+    visibility = ["//visibility:public"],
+    deps = ["@rules_go//go/runfiles:go_default_library"],
+)
+
+go_test(
+    name = "runfiles_test",
+    srcs = ["runfiles_test.go"],
+    embed = [":runfiles"],
+    deps = ["@com_github_stretchr_testify//suite"],
+)

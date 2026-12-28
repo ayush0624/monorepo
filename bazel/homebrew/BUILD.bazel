@@ -1,0 +1,15 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "homebrew_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew",
+    visibility = ["//visibility:private"],
+    deps = ["//bazel/homebrew/publisher"],
+)
+
+go_binary(
+    name = "homebrew",
+    embed = [":homebrew_lib"],
+    visibility = ["//visibility:public"],
+)

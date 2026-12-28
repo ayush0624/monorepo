@@ -3,15 +3,17 @@
 - Use subagents where practical and show a todo list.
 - Keep the repository owner's Git identity as the author. Never add Codex attribution, co-author trailers, or generated-by footers to commits or pull requests.
 
-## Version control with Jujutsu
+## Bazel target generation
 
-Always use `jj` for everyday version control, stacked changes, and PR branches in this colocated repository. Use GitHub’s web UI or `gh` for hosting operations such as opening PRs and checking CI.
+Always use `bazel run //:autofix` to generate and update Bazel targets with Gazelle. Never manually create or edit targets without explicit user approval. Do not bypass generation with `gazelle:ignore`. If Gazelle cannot express a target, explain the limitation and ask for approval before adding it manually.
 
-- Inspect work with `jj status`, `jj diff`, and `jj log`. Jujutsu snapshots edits automatically.
-- For each stack layer, run `jj commit -m "description"`, then `jj bookmark set <name> -r @-` to mark the completed change. The new working copy `@` is ready for the next layer.
-- Fetch with `jj git fetch --remote origin`. To restack a change and its descendants, use `jj rebase -s <change-id> -d <new-base>`.
-- Push each intended bookmark with `jj git push --remote origin --bookmark <name>`. Add `--allow-new` on the first push.
-- Open PRs bottom-up on GitHub or with `gh pr create --head <name> --base <base>`. Target `master` for the first PR and the preceding bookmark for each subsequent PR.
+## Version control with git-spice
+
+Use `gt st` for the branch graph and PR status. Use `gt gb NAME` to stack a branch or `gt gwt DIRECTORY BRANCH` to create a worktree from master. Inspect changes with `git status` and `git diff`. Stage new files explicitly before `gt gc "message"`, which also commits modified tracked files. Use `gt pr` for stack submission and `gt sync` from a clean worktree after merging. Use `gh` for GitHub checks and reviews.
+
+## Dependency injection
+
+In every language, pass dependencies explicitly at the application boundary. Prefer real implementations with isolated resources such as temporary directories and repositories in tests. Do not use mocks or patch global state to simulate dependencies.
 
 ## Code readability
 
@@ -67,9 +69,6 @@ bazel test //projects/concord/app/tests:test_crud
 ```bash
 # Auto-fix formatting and linting (runs gazelle, ruff fix, and ruff format in parallel)
 bazel run //:autofix
-
-# Regenerate BUILD files with gazelle
-bazel run //:gazelle
 
 # Format Python code with ruff
 bazel run //bazel/tools:ruff-format
@@ -227,7 +226,9 @@ bazel test //projects/budget_app/tests:DataStoreTests
 
 ### Git CLI
 
-`projects/git` contains a Go/Cobra scaffold. See `projects/plans/gt.md` for the stacked PR workflow planned for `//projects/git:git`.
+Run `bazel run --config=brew //projects/git:install` to publish and install or upgrade `local/test/gt`. To publish only, append `-- --publish-only` and later run `brew upgrade local/test/gt`. The local tap only sees builds published on this machine.
+
+Pin third-party host archives in `bazel/binaries.lock.json` and import their repositories with `use_repo(binaries, ...)` in `MODULE.bazel`. Use `common/go/runfiles` to resolve Bazel data dependencies in Go.
 
 ### LeetCode (Algorithm Practice)
 
@@ -242,8 +243,16 @@ Contains Python implementations of LeetCode problems with tests.
 1. Add package to `bazel/python/packages.in`
 2. Run `bazel run //bazel/python:requirements.update`
 3. Run `bazel run //bazel/python:gazelle_python_manifest.update`
-4. Run `bazel run //:gazelle` to update BUILD files
+4. Run `bazel run //:autofix` to update BUILD files
 5. Include `packages.in`, `pylock.toml`, and `gazelle_python.yaml` in the change
+
+### Go command-line tools
+
+Use Cobra for all Go CLIs. Give each subcommand a struct with constructor-injected dependencies, preferably in its own package. Keep the root focused on composing commands. Keep command definitions and argument validation separate from the operations they invoke. Prefer invoking tools with explicit argument lists over shell scripts.
+
+Keep `main.go` limited to wiring dependencies, calling the library entry point, and handling the exit code. Put command construction and behavior in a library and test it there. Never add `main_test.go`.
+
+Prefer Testify suites (`github.com/stretchr/testify/suite`) with `SetupTest` for shared fixtures. Write individually named Go tests for each behavior. Do not use table-driven or matrix tests. Share setup through helpers marked with `t.Helper()`.
 
 ### Adding New Go Dependencies
 

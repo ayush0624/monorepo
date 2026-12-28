@@ -1,0 +1,28 @@
+load("@rules_go//go:def.bzl", "go_library")
+load("//projects/git:defs.bzl", "gt_test")
+
+go_library(
+    name = "sync",
+    srcs = [
+        "alias.go",
+        "sync.go",
+    ],
+    importpath = "github.com/ayush0624/monorepo/projects/git/commands/sync",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//projects/git/commands/status",
+        "//projects/git/repository",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
+
+gt_test(
+    name = "sync_test",
+    srcs = ["sync_test.go"],
+    embed = [":sync"],
+    deps = [
+        "//projects/git/commands/status",
+        "//projects/git/testing",
+        "@com_github_stretchr_testify//suite",
+    ],
+)

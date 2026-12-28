@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library")
+load("//projects/git:defs.bzl", "gt_test")
+
+go_library(
+    name = "worktree",
+    srcs = ["worktree.go"],
+    importpath = "github.com/ayush0624/monorepo/projects/git/commands/worktree",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//projects/git/repository",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
+
+gt_test(
+    name = "worktree_test",
+    srcs = ["worktree_test.go"],
+    embed = [":worktree"],
+    deps = [
+        "//projects/git/testing",
+        "@com_github_stretchr_testify//suite",
+    ],
+)

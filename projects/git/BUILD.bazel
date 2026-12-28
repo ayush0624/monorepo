@@ -1,15 +1,19 @@
-load("@rules_go//go:def.bzl", "go_binary", "go_library")
+load("@rules_go//go:def.bzl", "go_library")
+load("//projects/git:defs.bzl", "gt_binary")
 
 go_library(
     name = "git_lib",
     srcs = ["main.go"],
     importpath = "github.com/ayush0624/monorepo/projects/git",
     visibility = ["//visibility:private"],
-    deps = ["@com_github_spf13_cobra//:cobra"],
+    deps = ["//projects/git/stack"],
 )
 
-go_binary(
+gt_binary(
     name = "git",
     embed = [":git_lib"],
     visibility = ["//visibility:public"],
 )
+
+# gazelle:map_kind go_binary gt_binary //projects/git:defs.bzl
+# gazelle:map_kind go_test gt_test //projects/git:defs.bzl

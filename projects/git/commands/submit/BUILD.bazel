@@ -1,0 +1,12 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "submit",
+    srcs = ["submit.go"],
+    importpath = "github.com/ayush0624/monorepo/projects/git/commands/submit",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//projects/git/repository",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)

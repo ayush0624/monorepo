@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library")
+load("//projects/git:defs.bzl", "gt_test")
+
+go_library(
+    name = "branch",
+    srcs = ["branch.go"],
+    importpath = "github.com/ayush0624/monorepo/projects/git/commands/branch",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//projects/git/repository",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
+
+gt_test(
+    name = "branch_test",
+    srcs = ["branch_test.go"],
+    embed = [":branch"],
+    deps = [
+        "//projects/git/testing",
+        "@com_github_stretchr_testify//suite",
+    ],
+)
