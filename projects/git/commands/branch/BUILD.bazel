@@ -1,5 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
-load("//projects/git:defs.bzl", "gt_test")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "branch",
@@ -12,9 +11,10 @@ go_library(
     ],
 )
 
-gt_test(
+go_test(
     name = "branch_test",
     srcs = ["branch_test.go"],
+    data = ["@git_spice//:git-spice"],
     embed = [":branch"],
     deps = [
         "//projects/git/testing",

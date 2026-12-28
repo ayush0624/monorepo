@@ -5,7 +5,10 @@ go_library(
     srcs = ["main.go"],
     importpath = "github.com/ayush0624/monorepo/bazel/homebrew",
     visibility = ["//visibility:private"],
-    deps = ["//bazel/homebrew/publisher"],
+    deps = [
+        "//bazel/homebrew/install",
+        "//bazel/homebrew/tap",
+    ],
 )
 
 go_binary(

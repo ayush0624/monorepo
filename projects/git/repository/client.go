@@ -6,17 +6,16 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/ayush0624/monorepo/common/go/runfiles"
 )
 
-type BinaryFactory func(path string, args ...string) (*exec.Cmd, error)
-
 type Client struct {
-	dir    string
-	binary BinaryFactory
+	dir string
 }
 
-func New(dir string, binary BinaryFactory) *Client {
-	return &Client{dir: dir, binary: binary}
+func New(dir string) *Client {
+	return &Client{dir: dir}
 }
 
 // Git captures stdout for queries while keeping Git diagnostics visible.
@@ -32,8 +31,8 @@ func (c *Client) CurrentBranch() (string, error) {
 	return c.Git("branch", "--show-current")
 }
 
-func (c *Client) spiceCommand(args ...string) (*exec.Cmd, error) {
-	cmd, err := c.binary("git_spice/git-spice", args...)
+func spiceCommand(args ...string) (*exec.Cmd, error) {
+	cmd, err := runfiles.Binary("git_spice/git-spice", args...)
 	if err != nil {
 		return nil, fmt.Errorf("locate git-spice: %w", err)
 	}
@@ -41,7 +40,7 @@ func (c *Client) spiceCommand(args ...string) (*exec.Cmd, error) {
 }
 
 func (c *Client) Spice(args ...string) error {
-	cmd, err := c.spiceCommand(args...)
+	cmd, err := spiceCommand(args...)
 	if err != nil {
 		return err
 	}
@@ -56,7 +55,7 @@ func (c *Client) run(cmd *exec.Cmd) error {
 
 // AddWorktree resolves git-spice before creating a branch or directory.
 func (c *Client) AddWorktree(dir, branch, base string) error {
-	track, err := c.spiceCommand("-C", dir, "branch", "track", "--base", base)
+	track, err := spiceCommand("-C", dir, "branch", "track", "--base", base)
 	if err != nil {
 		return err
 	}

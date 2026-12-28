@@ -1,5 +1,4 @@
-load("@rules_go//go:def.bzl", "go_library")
-load("//projects/git:defs.bzl", "gt_test")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 
 go_library(
     name = "worktree",
@@ -12,11 +11,14 @@ go_library(
     ],
 )
 
-gt_test(
+go_test(
     name = "worktree_test",
     srcs = ["worktree_test.go"],
+    data = ["@git_spice//:git-spice"],
     embed = [":worktree"],
     deps = [
+        "//projects/git/commands/branch",
+        "//projects/git/repository",
         "//projects/git/testing",
         "@com_github_stretchr_testify//suite",
     ],

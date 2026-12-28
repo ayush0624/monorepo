@@ -1,0 +1,13 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "install",
+    srcs = ["command.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew/install",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//bazel/homebrew/publisher",
+        "//bazel/homebrew/tap",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)

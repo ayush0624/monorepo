@@ -5,4 +5,5 @@ go_library(
     srcs = ["client.go"],
     importpath = "github.com/ayush0624/monorepo/projects/git/repository",
     visibility = ["//visibility:public"],
+    deps = ["//common/go/runfiles"],
 )

@@ -13,6 +13,7 @@ gazelle_binary(
         # List of language plugins.
         "@gazelle//language/proto",
         "@gazelle//language/go",
+        "//bazel/homebrew/gazelle",
         "@rules_python_gazelle_plugin//python",
     ],
 )

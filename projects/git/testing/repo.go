@@ -2,7 +2,6 @@
 package repotest
 
 import (
-	"github.com/ayush0624/monorepo/common/go/runfiles"
 	"github.com/ayush0624/monorepo/projects/git/repository"
 	"github.com/stretchr/testify/suite"
 )
@@ -19,7 +18,7 @@ func (s *Suite) SetupTest() {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	s.Dir = t.TempDir()
-	s.Repo = s.Client(s.Dir)
+	s.Repo = repository.New(s.Dir)
 	_, err := s.Repo.Git("init", "-b", "master")
 	s.Require().NoError(err)
 	_, err = s.Repo.Git(
@@ -28,10 +27,6 @@ func (s *Suite) SetupTest() {
 		"commit", "--allow-empty", "-m", "initial",
 	)
 	s.Require().NoError(err)
-}
-
-func (s *Suite) Client(dir string) *repository.Client {
-	return repository.New(dir, runfiles.Binary)
 }
 
 func (s *Suite) InitSpice() {
