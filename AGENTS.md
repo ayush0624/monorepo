@@ -3,6 +3,16 @@
 - Use subagents where practical and show a todo list.
 - Keep the repository owner's Git identity as the author. Never add Codex attribution, co-author trailers, or generated-by footers to commits or pull requests.
 
+## Version control with Jujutsu
+
+Always use `jj` for everyday version control, stacked changes, and PR branches in this colocated repository. Use GitHub’s web UI or `gh` for hosting operations such as opening PRs and checking CI.
+
+- Inspect work with `jj status`, `jj diff`, and `jj log`. Jujutsu snapshots edits automatically.
+- For each stack layer, run `jj commit -m "description"`, then `jj bookmark set <name> -r @-` to mark the completed change. The new working copy `@` is ready for the next layer.
+- Fetch with `jj git fetch --remote origin`. To restack a change and its descendants, use `jj rebase -s <change-id> -d <new-base>`.
+- Push each intended bookmark with `jj git push --remote origin --bookmark <name>`. Add `--allow-new` on the first push.
+- Open PRs bottom-up on GitHub or with `gh pr create --head <name> --base <base>`. Target `master` for the first PR and the preceding bookmark for each subsequent PR.
+
 ## Code readability
 
 Prioritize readability. Use descriptive names and keep public signatures easy to scan. When a nested Python callable annotation obscures a dependency's role, give it a named `Protocol` with a typed `__call__` method. Keep simple annotations inline.
