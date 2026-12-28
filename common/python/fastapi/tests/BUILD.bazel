@@ -1,0 +1,11 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_fastapi",
+    srcs = ["test_fastapi.py"],
+    deps = [
+        "//common/python/fastapi",
+        "//common/python/fastapi/testing",
+        "@pypi//fastapi",
+    ],
+)

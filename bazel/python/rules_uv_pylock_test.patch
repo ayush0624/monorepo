@@ -1,0 +1,8 @@
+--- a/uv/private/pip_compile_test.sh
++++ b/uv/private/pip_compile_test.sh
+@@ -11,2 +11,3 @@
+-updated_file=$(mktemp)
+-trap 'rm -f "$updated_file"' EXIT
++temp_dir=$(mktemp -d)
++updated_file="$temp_dir/${REQUIREMENTS_TXT##*/}"
++trap 'rm -f "$updated_file"; rmdir "$temp_dir"' EXIT

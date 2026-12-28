@@ -1,0 +1,16 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Python: Refresh virtual environment",
+            "type": "process",
+            "command": "bazel",
+            "args": ["run", "//:sync_venv"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": [],
+            "detail": "Sync venv with bazel/python/pylock.toml. Removes packages outside the lockfile."
+        }
+    ]
+}

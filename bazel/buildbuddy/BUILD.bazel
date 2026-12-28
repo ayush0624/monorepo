@@ -1,0 +1,25 @@
+load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("//bazel/python:defs.bzl", "pytest_test")
+
+# gazelle:resolve py bazel.buildbuddy.auth //bazel/buildbuddy
+
+py_binary(
+    name = "auth",
+    srcs = ["auth.py"],
+    visibility = ["//:__subpackages__"],
+)
+
+py_library(
+    name = "buildbuddy",
+    srcs = ["auth.py"],
+    visibility = ["//:__subpackages__"],
+)
+
+pytest_test(
+    name = "test_auth",
+    srcs = ["test_auth.py"],
+    deps = [
+        ":buildbuddy",
+        "//common/python/testing:base",
+    ],
+)

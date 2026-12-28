@@ -1,11 +1,19 @@
+"""Bazel entry point for unittest suites with pytest diagnostics."""
+
 import sys
+
 import pytest
 
 if __name__ == "__main__":
-    pytest_args = ["--color=yes"]
-    pytest_args.extend(sys.argv[1:])
-    sys.argv = ["pytest"] + pytest_args
-
-    retval = pytest.console_main()
-    if retval != 0:
-        raise SystemExit(retval)
+    raise SystemExit(
+        pytest.main(
+            [
+                "--color=yes",
+                "--tb=short",
+                "-ra",
+                "-p",
+                "no:cacheprovider",
+                *sys.argv[1:],
+            ]
+        )
+    )

@@ -1,6 +1,21 @@
-# CLAUDE.md
+# Repository instructions
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+- Use subagents where practical and show a todo list.
+- Keep the repository owner's Git identity as the author. Never add Codex attribution, co-author trailers, or generated-by footers to commits or pull requests.
+
+## Version control with Jujutsu
+
+Always use `jj` for everyday version control, stacked changes, and PR branches in this colocated repository. Use GitHub’s web UI or `gh` for hosting operations such as opening PRs and checking CI.
+
+- Inspect work with `jj status`, `jj diff`, and `jj log`. Jujutsu snapshots edits automatically.
+- For each stack layer, run `jj commit -m "description"`, then `jj bookmark set <name> -r @-` to mark the completed change. The new working copy `@` is ready for the next layer.
+- Fetch with `jj git fetch --remote origin`. To restack a change and its descendants, use `jj rebase -s <change-id> -d <new-base>`.
+- Push each intended bookmark with `jj git push --remote origin --bookmark <name>`. Add `--allow-new` on the first push.
+- Open PRs bottom-up on GitHub or with `gh pr create --head <name> --base <base>`. Target `master` for the first PR and the preceding bookmark for each subsequent PR.
+
+## Code readability
+
+Prioritize readability. Use descriptive names and keep public signatures easy to scan. When a nested Python callable annotation obscures a dependency's role, give it a named `Protocol` with a typed `__call__` method. Keep simple annotations inline.
 
 ## Repository Overview
 
@@ -10,6 +25,12 @@ This is a polyglot monorepo containing multiple personal projects, built with Ba
 
 All projects use Bazel as the primary build system. Bazel is configured for Python 3.13, Go 1.22.2, and Swift/Apple platforms.
 
+### BuildBuddy cache
+
+Bazel uses the shared BuildBuddy cache by default. Set `BUILDBUDDY_API_KEY` in your environment or `~/.env` with a separate local key. Only use write keys on trusted checkouts. Use `bazel test --config=no-buildbuddy //...` without credentials. This disables both the cache and build event uploads but still permits dependency downloads. Build logs and results normally go to https://ayushmonorepo.buildbuddy.io.
+
+CI uploads only from `master` through the protected `buildbuddy-write` environment. Same-repository PRs use a read-only key. Forks and jobs without keys use only the runner cache.
+
 ### Common Bazel Commands
 
 **Building:**
@@ -18,9 +39,9 @@ All projects use Bazel as the primary build system. Bazel is configured for Pyth
 bazel build //...
 
 # Build specific project
-bazel build //projects/concord/app:concord
+bazel build //projects/concord/app:app_bin
 bazel build //projects/budget_app:BudgetApp
-bazel build //projects/bookshelf/main:bookshelf
+bazel build //projects/bookshelf/main:main_bin
 
 # Build a single target
 bazel build //projects/concord/app/projects:projects
@@ -28,15 +49,18 @@ bazel build //projects/concord/app/projects:projects
 
 **Testing:**
 ```bash
-# Run all tests
-bazel test //...
+# Linux ARM64 job
+bazel test --config=ci -- //... -//projects/budget_app/...
+
+# macOS job for Swift and shared build changes
+bazel test --config=ci //projects/budget_app/...
 
 # Run tests for specific project
-bazel test //projects/concord/tests:all
+bazel test //projects/concord/app/tests:all
 bazel test //projects/budget_app/tests:DataStoreTests
 
 # Run single test file
-bazel test //projects/concord/tests:test_projects
+bazel test //projects/concord/app/tests:test_crud
 ```
 
 **Code Quality:**
@@ -58,9 +82,10 @@ bazel run //bazel/tools:ruff-fix
 ```bash
 # Update Python dependencies (after modifying bazel/python/packages.in)
 bazel run //bazel/python:requirements.update
+bazel run //bazel/python:gazelle_python_manifest.update
 
-# Create/update virtual environment
-bazel run //:create_venv
+# Create or refresh the local virtual environment
+bazel run //:sync_venv
 ```
 
 ## Python Development
@@ -70,16 +95,14 @@ bazel run //:create_venv
 All Python dependencies are managed through `bazel/python/packages.in`. After modifying this file, run:
 ```bash
 bazel run //bazel/python:requirements.update
+bazel run //bazel/python:gazelle_python_manifest.update
 ```
 
-This generates `bazel/python/requirements.txt` which is used by Bazel's pip integration.
+List direct package names in `packages.in`, including any required extras. The first command uses Bazel's uv to resolve a universal PEP 751 lockfile at `bazel/python/pylock.toml`. The second refreshes Gazelle's import map from Pycross. Both `@pypi` and `//:create_venv` use the same lockfile.
+
+In VS Code, choose **Tasks: Run Task** → **Python: Refresh virtual environment**. This runs `bazel run //:sync_venv`, which creates or updates `venv` and removes packages outside the lockfile. Select `venv/bin/python` as the interpreter if needed.
 
 ### Custom Python Macros
-
-**pytest_test**: Custom test macro that wraps py_test with pytest support
-- Defined in `bazel/python/pytest/defs.bzl`
-- Automatically includes pytest as a dependency
-- Usage: `load("//bazel/python:defs.bzl", "pytest_test")`
 
 **alembic**: Custom macro for Alembic database migration targets
 - Defined in `bazel/python/alembic.bzl`
@@ -91,15 +114,32 @@ This generates `bazel/python/requirements.txt` which is used by Bazel's pip inte
 Python applications use `__main__.py` as entry points:
 ```bash
 # Run Concord FastAPI app
-bazel run //projects/concord/app:concord
+bazel run //projects/concord/app:app_bin
 
 # Run Bookshelf FastAPI app
-bazel run //projects/bookshelf/main:bookshelf
+bazel run //projects/bookshelf/main:main_bin
 ```
 
 ### Python Linting
 
 Ruff is configured via `.ruff.toml` and integrated into Bazel builds. The linter runs automatically during builds and will fail on violations (configured via `--@aspect_rules_lint//lint:fail_on_violation`).
+
+## Shared libraries
+
+Put reusable libraries in `common/<language>/<package>/`. Keep build rules and bootstrap tools in `bazel/` and application-specific helpers under the owning project. Shared libraries should not depend on `projects/`.
+
+### Python library layout
+
+Use this layout for every Python library. Here `lib/` stands for the library's own directory, such as `common/python/fastapi/` or `projects/bookshelf/main/`.
+
+```text
+lib/
+    *.py          # Production code
+    testing/      # Reusable test cases, fakes, fixtures, and test helpers
+    tests/        # Executable unittest suites (test_*.py)
+```
+
+Create subdirectories as needed. Give each directory its own Bazel package. Mark helper libraries in `testing/` with `testonly = True`. Production code must never depend on test support. Tests may import helpers from `testing/` and should not import other test suites. Keep generic test support in `common/python/testing/` and framework-specific support with its library.
 
 ## Project Structure
 
@@ -120,18 +160,18 @@ Ruff is configured via `.ruff.toml` and integrated into Bazel builds. The linter
 - `app/projects/`: Project management routes and schemas
 - `app/users/`: User management routes and schemas
 - `db/alembic/`: Database migrations
-- `tests/`: Test suite
+- `app/tests/`: Concord test suite
 
 **Database Migrations:**
 ```bash
 # Run migrations
-bazel run //projects/concord/db:alembic -- upgrade head
+bazel run //projects/concord/db/alembic:bin -- upgrade head
 
 # Create new migration
-bazel run //projects/concord/db:alembic -- revision --autogenerate -m "description"
+bazel run //projects/concord/db/alembic:bin -- revision --autogenerate -m "description"
 
 # Rollback migration
-bazel run //projects/concord/db:alembic -- downgrade -1
+bazel run //projects/concord/db/alembic:bin -- downgrade -1
 ```
 
 **Environment Variables:**
@@ -143,8 +183,7 @@ These are passed through Bazel via `.bazelrc`: `build --action_env=CONCORD_DB_UR
 **Key Features:**
 - JWT-based authentication with OAuth2PasswordRequestForm
 - SQLAlchemy ORM with relationship management
-- Concurrency-safe operations with transaction isolation
-- Project and task management with user assignments
+- User and project CRUD with ownership checks
 
 ### Bookshelf (Learning Project)
 
@@ -156,7 +195,8 @@ These are passed through Bazel via `.bazelrc`: `build --action_env=CONCORD_DB_UR
 - `tutorial/`: FastAPI learning exercises
 - `main/`: Main bookshelf application with CRUD operations
 - `postgres/`: PostgreSQL integration examples
-- `tests/`: Test suite
+- `main/testing/`: Bookshelf test base and database setup
+- `main/tests/`: Bookshelf test suite
 
 **Purpose:** Learning FastAPI fundamentals and database patterns before building Concord.
 
@@ -185,6 +225,10 @@ bazel test //projects/budget_app/tests:DataStoreTests
 
 **Data Storage:** Stores data in `~/.budget` directory as JSON files.
 
+### Git CLI
+
+`projects/git` contains a Go/Cobra scaffold. See `projects/plans/gt.md` for the stacked PR workflow planned for `//projects/git:git`.
+
 ### LeetCode (Algorithm Practice)
 
 **Location:** `projects/leetcode/`
@@ -197,8 +241,9 @@ Contains Python implementations of LeetCode problems with tests.
 
 1. Add package to `bazel/python/packages.in`
 2. Run `bazel run //bazel/python:requirements.update`
-3. Run `bazel run //:gazelle` to update BUILD files
-4. Commit both `packages.in` and generated `requirements.txt`
+3. Run `bazel run //bazel/python:gazelle_python_manifest.update`
+4. Run `bazel run //:gazelle` to update BUILD files
+5. Include `packages.in`, `pylock.toml`, and `gazelle_python.yaml` in the change
 
 ### Adding New Go Dependencies
 
@@ -209,18 +254,15 @@ Contains Python implementations of LeetCode problems with tests.
 
 ### Creating New Tests
 
-For Python projects, use the `pytest_test` macro:
-```python
-load("//bazel/python:defs.bzl", "pytest_test")
+Use standard-library `unittest` for all Python tests. Use `unittest.TestCase` assertions and `subTest` for table-driven cases. Do not use mocks, monkeypatching, or patch global state. Inject real collaborators such as temporary directories, isolated SQLite sessions, and FastAPI dependencies.
 
-pytest_test(
-    name = "test_name",
-    srcs = ["test_file.py"],
-    deps = [
-        # dependencies
-    ],
-)
-```
+- Use plain `unittest.TestCase` for pure logic.
+- Inherit `common.python.testing.base.TestCase` for `self.temp_dir()`.
+- Inherit `common.python.fastapi.testing.base.FastAPITestCase` for `self.create_client(app, overrides=...)`. Enable `lifespan=True` only when startup and shutdown are safe in tests.
+- Prefer project-specific bases for shared domain setup. For example, inherit `projects.bookshelf.main.testing.base.BookshelfTestCase` for an isolated SQLite database, `self.client`, and `self.create_book()`. Call `super().setUp()` and register cleanup immediately with `addCleanup` or `enterContext` so partial setup failures release resources.
+- Name files `test_*.py` and run `bazel run //:autofix` to generate `pytest_test` targets through Gazelle. Keep test files free of runner entry points.
+- Use pytest only as the Bazel runner for colored output, short tracebacks, and failure summaries. Keep test code independent of pytest fixtures, markers, and assertion helpers. Use `setUp`, `addCleanup`, and `subTest` from unittest.
+- Run a subset with `bazel test //projects/bookshelf/main/tests:test_api --test_arg=-k --test_arg=ping`.
 
 ### Code Formatting
 
@@ -239,9 +281,11 @@ This runs gazelle (BUILD file generation), ruff fix (linting), and ruff format (
 - Test output on errors only: `test --test_output=errors`
 
 **Module dependencies (MODULE.bazel):**
-- rules_python (1.6.3): Python toolchain
+- rules_python (1.7.0) provides the Python toolchain and build rules
+- rules_uv resolves Python dependencies and creates virtual environments
+- rules_pycross imports the lockfile and supplies @pypi targets
 - rules_go (0.55.1): Go toolchain
-- rules_swift (2.4.0) + rules_apple (3.18.0): Swift/macOS toolchain
+- rules_swift (3.4.1) + rules_apple (4.3.3): Swift/macOS toolchain
 - gazelle (0.36.0): BUILD file generation
 - rules_oci (2.2.6): Container image support (postgres image for local dev)
 - aspect_rules_lint (1.9.1): Linting infrastructure
@@ -274,8 +318,8 @@ This runs gazelle (BUILD file generation), ruff fix (linting), and ruff format (
 **Python Targets:**
 - Libraries: `py_library`
 - Binaries: `py_binary`
-- Tests: `pytest_test` (custom macro)
-- Dependencies via `requirement("package-name")` from `@pypi`
+- Tests use `pytest_test` from `//bazel/python:defs.bzl` to run standard-library `unittest` suites
+- Dependencies use `@pypi//package_name` with underscores in place of hyphens.
 
 **Multi-language Support:**
 - Python toolchain: 3.13
@@ -292,9 +336,9 @@ Configuration in `alembic.ini` at repository root:
 
 Migration workflow:
 1. Modify SQLAlchemy models in `app/common/models.py`
-2. Generate migration: `bazel run //projects/concord/db:alembic -- revision --autogenerate -m "description"`
+2. Generate migration: `bazel run //projects/concord/db/alembic:bin -- revision --autogenerate -m "description"`
 3. Review generated migration in `db/alembic/versions/`
-4. Apply migration: `bazel run //projects/concord/db:alembic -- upgrade head`
+4. Apply migration: `bazel run //projects/concord/db/alembic:bin -- upgrade head`
 
 ### PostgreSQL (Concord)
 

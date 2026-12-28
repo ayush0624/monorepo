@@ -1,0 +1,10 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+# gazelle:python_generation_mode file
+
+py_library(
+    name = "base",
+    testonly = True,
+    srcs = ["base.py"],
+    visibility = ["//:__subpackages__"],
+)

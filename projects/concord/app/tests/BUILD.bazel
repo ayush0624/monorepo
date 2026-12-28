@@ -3,11 +3,12 @@ load("//bazel/python:defs.bzl", "pytest_test")
 pytest_test(
     name = "test_crud",
     srcs = ["test_crud.py"],
+    env = {
+        "CONCORD_DB_URL": "sqlite://",
+        "CONCORD_JWT_SECRET": "test-only",
+    },
     deps = [
+        "//common/python/fastapi/testing",
         "//projects/concord/app",
-        "@pypi//fastapi",
-        "@pypi//httpx",  #keep
-        "@pypi//pytest",
     ],
-    tags = ["no-ci"]
 )

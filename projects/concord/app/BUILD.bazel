@@ -5,6 +5,7 @@ py_library(
     srcs = ["api.py"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//common/python/fastapi",
         "//projects/concord/app/common",
         "//projects/concord/app/projects",
         "//projects/concord/app/users",

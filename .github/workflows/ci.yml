@@ -2,33 +2,107 @@ name: Bazel CI
 
 on:
   pull_request:
-    branches: ["**"]
   push:
-    branches: ["main"]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test-and-build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos]
-
-    runs-on: ${{ matrix.os }}-latest
-
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      swift: ${{ steps.paths.outputs.swift }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      # 🧱 Setup Bazel using the latest official contrib action
-      - name: Setup Bazel
-        uses: bazel-contrib/setup-bazel@0.15.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Avoid downloading Bazel every time.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - id: paths
+        name: Check Swift inputs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Compare the checked-out PR merge or push against its base.
+          # Run both jobs for manual dispatches and unavailable baselines.
+          swift=true
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
+              projects/budget_app/ bazel/swift/ bazel/buildbuddy/auth.py bazel/BUILD.bazel bazel/lint.bzl \
+              BUILD.bazel MODULE.bazel MODULE.bazel.lock WORKSPACE WORKSPACE.bazel \
+              .bazelrc .bazelversion .bazelignore .github/workflows/ci.yml; then
+            swift=false
+          fi
+          echo "swift=$swift" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Python and Go
+    # The Postgres OCI targets use an ARM64-only base image.
+    environment: &cache_environment
+      name: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && 'buildbuddy-write' || 'ci' }}
+      deployment: false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
           bazelisk-cache: true
           disk-cache: true
           external-cache: true
           repository-cache: true
 
-      - name: Run all tests
-        run: bazel test --config=ci //...
+      - &test
+        name: Build and test
+        env:
+          WRITE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.BUILDBUDDY_WRITE_KEY || '' }}
+          READ_KEY: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.BUILDBUDDY_READ_KEY || '' }}
+        shell: bash
+        run: |
+          flags=(--config=ci)
+          if [[ -n "$WRITE_KEY" ]]; then
+            echo "BuildBuddy cache enabled (read/write)"
+            export BUILDBUDDY_API_KEY="$WRITE_KEY"
+          elif [[ -n "$READ_KEY" ]]; then
+            echo "BuildBuddy cache enabled (read-only)"
+            export BUILDBUDDY_API_KEY="$READ_KEY"
+            flags+=(--noremote_upload_local_results)
+          else
+            echo "Using runner cache only"
+            flags+=(--config=no-buildbuddy)
+          fi
+          unset WRITE_KEY READ_KEY
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            bazel test "${flags[@]}" //projects/budget_app/...
+          else
+            bazel test "${flags[@]}" -- //... -//projects/budget_app/...
+          fi
 
+  swift:
+    name: test-and-build (macos)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    environment: *cache_environment
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: true
+          external-cache: true
+          repository-cache: true
+
+      - *test

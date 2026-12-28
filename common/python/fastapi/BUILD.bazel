@@ -1,0 +1,11 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+py_library(
+    name = "fastapi",
+    srcs = ["health.py"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "@pypi//fastapi",
+        "@pypi//pydantic",
+    ],
+)

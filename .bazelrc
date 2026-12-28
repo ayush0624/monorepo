@@ -12,13 +12,18 @@ build --incompatible_use_specific_tool_files=false
 build --aspects=//bazel:lint.bzl%ruff
 build --@aspect_rules_lint//lint:fail_on_violation
 
-# For concord env
-build --action_env=CONCORD_DB_URL
-build --action_env=CONCORD_JWT_SECRET
+# Concord loads its runtime settings itself. Keep secrets out of build actions.
+# Use the shared cache by default for build, run and test.
+build --remote_cache=grpcs://ayushmonorepo.buildbuddy.io
+build --bes_results_url=https://ayushmonorepo.buildbuddy.io/invocation/
+build --bes_backend=grpcs://ayushmonorepo.buildbuddy.io
+# Bazel uses this helper for both the cache and the Build Event Service.
+common --credential_helper=ayushmonorepo.buildbuddy.io=%workspace%/bazel/buildbuddy/auth.py
+build:no-buildbuddy --remote_cache= --bes_backend= --bes_results_url=
 
 # -------------------
 # Test Flags
 # -------------------
 
 test --test_output=errors
-test:ci --test_tag_filters=-no-ci
+test:ci --keep_going
