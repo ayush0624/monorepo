@@ -1,6 +1,6 @@
 load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
 load("@rules_multirun//:defs.bzl", "multirun")
-load("@rules_uv//uv:venv.bzl", "create_venv")
+load("@rules_uv//uv:venv.bzl", "create_venv", "sync_venv")
 
 exports_files([
     ".ruff.toml",
@@ -29,7 +29,12 @@ gazelle(
 
 create_venv(
     name = "create_venv",
-    requirements_txt = "//bazel/python:requirements.txt",  # default
+    requirements_txt = "//bazel/python:pylock.toml",
+)
+
+sync_venv(
+    name = "sync_venv",
+    requirements_txt = "//bazel/python:pylock.toml",
 )
 
 multirun(

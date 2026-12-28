@@ -1,4 +1,5 @@
 bazel-*
-.vscode
+.vscode/*
+!.vscode/tasks.json
 venv
 **/__pycache__/

@@ -1,12 +1,7 @@
-""" Common Definitions for Python """
-load(
-    "//bazel/python/pytest:defs.bzl",
-    _pytest_test = "pytest_test"
-)
-load(
-    "//bazel/python:alembic.bzl",
-    _alembic = "alembic"
-)
+"""Common definitions for Python."""
 
-pytest_test = _pytest_test
+load("//bazel/python:alembic.bzl", _alembic = "alembic")
+load("//bazel/python/pytest:defs.bzl", _pytest_test = "pytest_test")
+
 alembic = _alembic
+pytest_test = _pytest_test

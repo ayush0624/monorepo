@@ -6,13 +6,17 @@
 ---
 manifest:
   modules_mapping:
+    _cffi_backend: cffi
+    _pytest: pytest
     alembic: alembic
+    annotated_doc: annotated_doc
     annotated_types: annotated_types
     anyio: anyio
     bcrypt: bcrypt
     certifi: certifi
     cffi: cffi
     click: click
+    colorama: colorama
     cryptography: cryptography
     dns: dnspython
     dotenv: python_dotenv
@@ -29,6 +33,27 @@ manifest:
     mako: mako
     markupsafe: markupsafe
     multipart: python_multipart
+    opentelemetry._logs: opentelemetry_api
+    opentelemetry.attributes: opentelemetry_api
+    opentelemetry.baggage: opentelemetry_api
+    opentelemetry.context: opentelemetry_api
+    opentelemetry.environment_variables: opentelemetry_api
+    opentelemetry.logs: opentelemetry_api
+    opentelemetry.metrics: opentelemetry_api
+    opentelemetry.propagate: opentelemetry_api
+    opentelemetry.propagators._envcarrier: opentelemetry_api
+    opentelemetry.propagators.composite: opentelemetry_api
+    opentelemetry.propagators.textmap: opentelemetry_api
+    opentelemetry.trace: opentelemetry_api
+    opentelemetry.util._compat: opentelemetry_api
+    opentelemetry.util._decorator: opentelemetry_api
+    opentelemetry.util._importlib_metadata: opentelemetry_api
+    opentelemetry.util._kwargs: opentelemetry_api
+    opentelemetry.util._once: opentelemetry_api
+    opentelemetry.util._providers: opentelemetry_api
+    opentelemetry.util.re: opentelemetry_api
+    opentelemetry.util.types: opentelemetry_api
+    opentelemetry.version: opentelemetry_api
     packaging: packaging
     passlib: passlib
     pluggy: pluggy
@@ -44,7 +69,6 @@ manifest:
     python_multipart: python_multipart
     rsa: rsa
     six: six
-    sniffio: sniffio
     sqlalchemy: sqlalchemy
     starlette: starlette
     typing_extensions: typing_extensions
@@ -52,4 +76,4 @@ manifest:
     uvicorn: uvicorn
   pip_repository:
     name: pypi
-integrity: ff1ec52f8790f4586405bcf60ae3af82d2456aaa06448268339baff76c6ddc00
+integrity: 0898fa2955d4a1371398d3a0cdf4d577cfc57afac2c2e5e7d518836a51e7f6b9

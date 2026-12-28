@@ -1,11 +1,13 @@
 from typing import Dict, Optional
 
+
 class Node:
     def __init__(self, key: int, value: int):
         self.key = key
         self.value = value
         self.prev: Optional[Node] = None
         self.next: Optional[Node] = None
+
 
 class LRUCache:
     def __init__(self, capacity: int):
@@ -16,7 +18,6 @@ class LRUCache:
 
         self.head.next = self.tail
         self.tail.prev = self.head
-
 
     def _remove_node(self, node: Node):
         if node.prev:
@@ -30,7 +31,6 @@ class LRUCache:
         if self.head.next:
             self.head.next.prev = node
         self.head.next = node
-
 
     def put(self, key: int, value: int):
         if key in self.cache:

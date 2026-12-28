@@ -1,6 +1,6 @@
 from fastapi import FastAPI, status, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
-from typing import Dict
+from common.python.fastapi.health import create_health_router
 from projects.concord.app.common.models import User
 from projects.concord.app.common.db import get_db
 from projects.concord.app.common.utils import verify
@@ -14,14 +14,9 @@ from projects.concord.app.users.router import router as users_router
 from sqlalchemy.orm import Session
 
 app = FastAPI()
+app.include_router(create_health_router())
 app.include_router(projects_router)
 app.include_router(users_router)
-
-
-# Default ping function to test connectivity
-@app.get("/ping", status_code=status.HTTP_200_OK)
-async def ping() -> Dict[str, str]:
-    return {"message": "pong"}
 
 
 @app.post("/login", response_model=JWTResponse)

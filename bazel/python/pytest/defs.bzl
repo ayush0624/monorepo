@@ -1,23 +1,16 @@
-""" Definitions relating to pytest """
+"""Run unittest suites with pytest reporting."""
+
 load("@rules_python//python:defs.bzl", "py_test")
-load("@pypi//:requirements.bzl", "requirement")
+
+_RUNNER = "//bazel/python/pytest:wrapper.py"
 
 def pytest_test(name, srcs, deps = [], args = [], **kwargs):
-    """
-        Call pytest
-    """
-    if requirement("pytest") not in deps:
-        deps.append(requirement("pytest"))
-
+    """Collect only this target's test files and forward Bazel's test arguments."""
     py_test(
         name = name,
-        srcs = [
-            "//bazel/python/pytest:wrapper.py",
-        ] + srcs,
-        main = "//bazel/python/pytest:wrapper.py",
-        args = args + ["$(location :%s)" % x for x in srcs],
-        python_version = "PY3",
-        srcs_version = "PY3",
-        deps = deps,
+        srcs = [_RUNNER] + srcs,
+        main = _RUNNER,
+        args = ["$(location %s)" % src for src in srcs] + args,
+        deps = deps + ([] if "@pypi//pytest" in deps else ["@pypi//pytest"]),
         **kwargs
     )
