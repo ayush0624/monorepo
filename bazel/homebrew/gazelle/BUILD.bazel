@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gazelle",
+    srcs = ["language.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew/gazelle",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@gazelle//config:go_default_library",
+        "@gazelle//label:go_default_library",
+        "@gazelle//language:go_default_library",
+        "@gazelle//rule:go_default_library",
+    ],
+)
+
+go_test(
+    name = "gazelle_test",
+    srcs = ["language_test.go"],
+    embed = [":gazelle"],
+    deps = [
+        "@com_github_stretchr_testify//suite",
+        "@gazelle//config:go_default_library",
+        "@gazelle//language:go_default_library",
+        "@gazelle//rule:go_default_library",
+    ],
+)

@@ -1,15 +1,38 @@
 load("@rules_go//go:def.bzl", "go_binary", "go_library")
+load("//bazel/homebrew:defs.bzl", "brew_install")
+
+# gazelle:brew install :git as gt
+# gazelle:brew link_runfiles :git @git_spice//:git-spice
 
 go_library(
     name = "git_lib",
     srcs = ["main.go"],
     importpath = "github.com/ayush0624/monorepo/projects/git",
     visibility = ["//visibility:private"],
-    deps = ["@com_github_spf13_cobra//:cobra"],
+    deps = [
+        "//projects/git/commands/branch",
+        "//projects/git/commands/commit",
+        "//projects/git/commands/status",
+        "//projects/git/commands/submit",
+        "//projects/git/commands/sync",
+        "//projects/git/commands/worktree",
+        "//projects/git/repository",
+        "@com_github_spf13_cobra//:cobra",
+    ],
 )
 
 go_binary(
     name = "git",
+    data = ["@git_spice//:git-spice"],
     embed = [":git_lib"],
     visibility = ["//visibility:public"],
+)
+
+brew_install(
+    name = "install",
+    binary = ":git",
+    formula = "gt",
+    runfiles = {
+        "git_spice/git-spice": "@git_spice//:git-spice",
+    },
 )

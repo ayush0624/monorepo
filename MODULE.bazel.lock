@@ -270,6 +270,37 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//bazel:binaries.bzl%binaries": {
+      "os:osx,arch:aarch64": {
+        "bzlTransitiveDigest": "qpyq8xVNcRYy0l8TZvU3EWWy/+7L9ljegYbYAu+nWNc=",
+        "usagesDigest": "pFX6siIQ2qg8IhMcL64cbFnTDzQlShPseRRz7iLv8Ko=",
+        "recordedFileInputs": {
+          "@@//bazel/binaries.lock.json": "627e375bcb0e6ef0518ff937b9160c10c12632bcf610550ffc7b2cd7486a57bc"
+        },
+        "recordedDirentsInputs": {},
+        "envVariables": {},
+        "generatedRepoSpecs": {
+          "git_spice": {
+            "repoRuleId": "@@bazel_tools//tools/build_defs/repo:http.bzl%http_archive",
+            "attributes": {
+              "urls": [
+                "https://github.com/abhinav/git-spice/releases/download/v0.33.0/git-spice.Darwin-arm64.tar.gz"
+              ],
+              "sha256": "0bbc55b8c29ef9737705f40a7213aaade0c32803dfe778bb227903d1bf675a34",
+              "strip_prefix": "",
+              "build_file_content": "exports_files([\"git-spice\"])"
+            }
+          }
+        },
+        "recordedRepoMappingEntries": [
+          [
+            "",
+            "bazel_tools",
+            "bazel_tools"
+          ]
+        ]
+      }
+    },
     "@@aspect_bazel_lib+//lib:extensions.bzl%toolchains": {
       "general": {
         "bzlTransitiveDigest": "V/DHVAM7JeRCzlMSj3y5mrnT8+VZzpoaxcxFLQxf/QQ=",

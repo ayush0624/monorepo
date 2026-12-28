@@ -1,0 +1,21 @@
+{
+  "git_spice": {
+    "version": "0.33.0",
+    "url": "https://github.com/abhinav/git-spice/releases/download/v{version}/{file}",
+    "binary": "git-spice",
+    "platforms": {
+      "darwin-arm64": {
+        "file": "git-spice.Darwin-arm64.tar.gz",
+        "sha256": "0bbc55b8c29ef9737705f40a7213aaade0c32803dfe778bb227903d1bf675a34"
+      },
+      "linux-arm64": {
+        "file": "git-spice.Linux-aarch64.tar.gz",
+        "sha256": "0f7de2493c5843d72de6fd5993f76c884b9a9f627cb51a7010901635f16b8979"
+      },
+      "linux-amd64": {
+        "file": "git-spice.Linux-x86_64.tar.gz",
+        "sha256": "5d659cccfbbe0d17964a809dfc66d6e284926c38c332df587f0663d5d7419cbe"
+      }
+    }
+  }
+}

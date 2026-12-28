@@ -1,0 +1,25 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+# gazelle:go_data :publisher formula.rb.tmpl
+
+go_library(
+    name = "publisher",
+    srcs = [
+        "formula.go",
+        "publisher.go",
+    ],
+    data = ["formula.rb.tmpl"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew/publisher",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//bazel/homebrew/bottle",
+        "//common/go/runfiles",
+    ],
+)
+
+go_test(
+    name = "publisher_test",
+    srcs = ["publisher_test.go"],
+    embed = [":publisher"],
+    deps = ["@com_github_stretchr_testify//suite"],
+)

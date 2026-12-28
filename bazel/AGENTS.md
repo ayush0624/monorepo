@@ -1,0 +1,29 @@
+# Bazel tooling
+
+## BuildBuddy cache
+
+Bazel uses the shared BuildBuddy cache by default. Set `BUILDBUDDY_API_KEY` in your environment or `~/.env` with a separate local key. Only use write keys on trusted checkouts. Use `bazel test --config=no-buildbuddy //...` without credentials. This disables both the cache and build event uploads but still permits dependency downloads. Build logs and results normally go to https://ayushmonorepo.buildbuddy.io.
+
+CI uploads only from `master` through the protected `buildbuddy-write` environment. Same-repository PRs use a read-only key. Forks and jobs without keys use only the runner cache.
+
+CI runs `bazel test --config=ci -- //... -//projects/budget_app/...` on ARM64 Linux. Swift and shared build changes also run `bazel test --config=ci //projects/budget_app/...` on macOS. Check `.bazelrc` and `MODULE.bazel` for current flags and versions.
+
+## Homebrew and external binaries
+
+To publish a Go CLI, put `# gazelle:brew install :BINARY as FORMULA` directly below the loads and run `bazel run //:autofix`. On the next line, optionally add `# gazelle:brew link_runfiles :BINARY @repo//:tool, @other//:helper` to package external executables and make them available to tests in the subtree. Gazelle generates a separate `:install` target alongside the standard `go_binary`.
+
+Pin third-party host archives in `bazel/binaries.lock.json` and import their repositories with `use_repo(binaries, ...)` in `MODULE.bazel`. Use `common/go/runfiles` to resolve Bazel data dependencies in Go.
+
+## Python
+
+All Python dependencies are managed through `bazel/python/packages.in`. After modifying this file, run:
+```bash
+bazel run //bazel/python:requirements.update
+bazel run //bazel/python:gazelle_python_manifest.update
+```
+
+List direct package names in `packages.in`, including any required extras. The first command uses Bazel's uv to resolve a universal PEP 751 lockfile at `bazel/python/pylock.toml`. The second refreshes Gazelle's import map from Pycross. Both `@pypi` and `//:create_venv` use the same lockfile.
+
+In VS Code, choose **Tasks: Run Task** → **Python: Refresh virtual environment**. This runs `bazel run //:sync_venv`, which creates or updates `venv` and removes packages outside the lockfile. Select `venv/bin/python` as the interpreter if needed.
+
+Ruff runs during builds. Use `bazel run //bazel/tools:ruff-format` or `bazel run //bazel/tools:ruff-fix` for individual formatting and lint fixes.
