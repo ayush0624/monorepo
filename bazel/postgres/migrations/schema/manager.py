@@ -35,7 +35,7 @@ class SchemaManager:
             endpoint = Postgres.local(client).shared("migrations")
         return cls(endpoint, metadata, revisions)
 
-    def check(self) -> str:
+    def check(self, *, schema: Path | None = None) -> str:
         """Verify repeatable upgrades and fail on remaining model differences."""
         with self._controller() as controller:
             head = controller.upgrade(self._revisions)
@@ -45,6 +45,14 @@ class SchemaManager:
                     f"Second upgrade changed head from {head} to {second}"
                 )
             with controller.config(self._revisions) as config:
+                command.check(config)
+        if schema is not None:
+            # Check both installations against the same metadata. SQL snapshots
+            # have no Alembic version table, so use an empty revision graph.
+            with (
+                self._controller(schema) as controller,
+                controller.config([]) as config,
+            ):
                 command.check(config)
         return head
 
@@ -69,9 +77,9 @@ class SchemaManager:
                 return self._publish(Path(script.path), output_dir)
 
     @contextmanager
-    def _controller(self) -> Iterator[MigrationController]:
+    def _controller(self, schema: Path | None = None) -> Iterator[MigrationController]:
         with (
-            database(self._endpoint) as url,
+            database(self._endpoint, schema=schema) as url,
             MigrationController.connect(url, metadata=self._metadata) as controller,
         ):
             yield controller

@@ -40,6 +40,26 @@ def _models_module(models):
         fail("%s must declare exactly one models.py entry module" % models.label)
     return entries[0].removesuffix(".py").replace("/", ".")
 
+def _schema_impl(ctx):
+    output = ctx.actions.declare_file(ctx.label.name + ".sql")
+    ctx.actions.run(
+        executable = ctx.executable.compiler,
+        arguments = [_models_module(ctx.attr.models), output.path],
+        outputs = [output],
+        mnemonic = "PostgresSchema",
+        progress_message = "Compiling PostgreSQL schema %{label}",
+        env = {"PYTHONHASHSEED": "0"},
+    )
+    return [DefaultInfo(files = depset([output]), runfiles = ctx.runfiles(files = [output]))]
+
+_schema = rule(
+    implementation = _schema_impl,
+    attrs = {
+        "compiler": attr.label(mandatory = True, executable = True, cfg = "exec"),
+        "models": attr.label(mandatory = True, providers = [PyInfo], cfg = "exec"),
+    },
+)
+
 def _manifest_impl(ctx):
     migrations = ctx.attr.migrations
     # Only direct sources are revisions. Transitive libraries may contain unrelated Python.
@@ -61,7 +81,7 @@ _manifest = rule(
 )
 
 def postgres_database(name, models, migrations, visibility = ["//:__subpackages__"]):
-    """Declare a database provider, revision generator, and schema check.
+    """Declare a database provider, SQL schema, revision generator, and schema check.
 
     Args:
         name: Database target name.
@@ -69,6 +89,20 @@ def postgres_database(name, models, migrations, visibility = ["//:__subpackages_
         migrations: Python library containing only committed revision sources.
         visibility: Visibility of the public targets.
     """
+    compiler = "_" + name + "_compiler"
+    py_binary(
+        name = compiler,
+        main_module = "bazel.postgres.ddl",
+        deps = [models, "//bazel/postgres/ddl:ddl_bin"],
+        visibility = ["//visibility:private"],
+    )
+    _schema(
+        name = name + ".schema",
+        compiler = ":" + compiler,
+        models = models,
+        visibility = visibility,
+    )
+
     manifest = "_" + name + "_manifest"
     _manifest(
         name = manifest,
@@ -87,7 +121,8 @@ def postgres_database(name, models, migrations, visibility = ["//:__subpackages_
             # Direct launches bypass Bazel's args. Bind the operation and manifest
             # to this Python launcher even when several databases share runfiles.
             interpreter_args = ["-Xpostgres=" + command + ":" + manifest_path],
-            data = [":" + manifest],
+            data = [":" + manifest] + ([":" + name + ".schema"] if command == "check" else []),
+            args = ["$(rlocationpath :%s.schema)" % name] if command == "check" else [],
             deps = [migrations, "//bazel/postgres/migrations/cli:cli_bin"] + ([] if upgrade else [models]),
             visibility = ["//visibility:private"] if upgrade else visibility,
         )
