@@ -1,5 +1,7 @@
 load("@rules_python//python:defs.bzl", "py_library")
 
+# gazelle:data :postgres //bazel/postgres/image:tarball
+
 py_library(
     name = "postgres",
     srcs = ["runtime.py"],

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/internal/directives"
 	"github.com/bazelbuild/bazel-gazelle/label"
@@ -50,14 +49,6 @@ func installRule(install directives.Installation, runfiles []label.Label) *rule.
 		target.SetAttr("runfiles", files)
 	}
 	return target
-}
-
-func addGoData(filesByTarget map[string][]string, targets []*rule.Rule) {
-	for _, target := range targets {
-		if strings.HasPrefix(target.Kind(), "go_") {
-			addData(target, filesByTarget[target.Name()])
-		}
-	}
 }
 
 func addData(target *rule.Rule, files []string) {

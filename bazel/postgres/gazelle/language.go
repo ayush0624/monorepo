@@ -1,4 +1,4 @@
-// Package gazelle generates Postgres database targets from explicit BUILD directives.
+// Package gazelle generates Postgres targets and adds runtime data to generated rules.
 package gazelle
 
 import (
@@ -29,11 +29,12 @@ type declaration struct {
 type settings struct {
 	databases []declaration
 	revisions []label.Label
+	data      map[string][]string
 }
 
 func NewLanguage() language.Language         { return &extension{} }
 func (*extension) Name() string              { return "postgres" }
-func (*extension) KnownDirectives() []string { return []string{databaseKind} }
+func (*extension) KnownDirectives() []string { return []string{databaseKind, "data"} }
 
 func (*extension) Loads() []rule.LoadInfo {
 	return []rule.LoadInfo{{Name: "//bazel/postgres:defs.bzl", Symbols: []string{databaseKind, emptyKind}}}
@@ -54,15 +55,36 @@ func (e *extension) Configure(c *config.Config, rel string, file *rule.File) {
 	next := settings{revisions: slices.Clip(parent.revisions)}
 	if file != nil {
 		for _, directive := range file.Directives {
-			if directive.Key != databaseKind {
-				continue
+			var err error
+			switch directive.Key {
+			case databaseKind:
+				err = next.add(rel, directive.Value)
+			case "data":
+				err = next.addData(directive.Value)
 			}
-			if err := next.add(rel, directive.Value); err != nil {
-				log.Fatalf("//%s: gazelle:%s: %v", rel, databaseKind, err)
+			if err != nil {
+				log.Fatalf("//%s: gazelle:%s: %v", rel, directive.Key, err)
 			}
 		}
 	}
 	c.Exts[e.Name()] = next
+}
+
+func (s *settings) addData(value string) error {
+	fields := strings.Fields(value)
+	if len(fields) < 2 || !strings.HasPrefix(fields[0], ":") || fields[0] == ":" {
+		return fmt.Errorf("expected :TARGET FILE ..., got %q", value)
+	}
+	if s.data == nil {
+		s.data = make(map[string][]string)
+	}
+	name := fields[0][1:]
+	for _, file := range fields[1:] {
+		if !slices.Contains(s.data[name], file) {
+			s.data[name] = append(s.data[name], file)
+		}
+	}
+	return nil
 }
 
 func (s *settings) add(pkg, value string) error {
@@ -108,6 +130,11 @@ func (*extension) Fix(_ *config.Config, file *rule.File) {
 
 func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateResult {
 	cfg := args.Config.Exts[e.Name()].(settings)
+	// Language plugins may preserve existing data on merge. Update both copies.
+	cfg.attachData(args.OtherGen, args.Rel)
+	if args.File != nil {
+		cfg.attachData(args.File.Rules, args.Rel)
+	}
 	var result language.GenerateResult
 	for _, db := range cfg.databases {
 		target := rule.NewRule(databaseKind, db.name)
@@ -129,6 +156,20 @@ func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateR
 	}
 	result.Imports = make([]any, len(result.Gen))
 	return result
+}
+
+func (s settings) attachData(targets []*rule.Rule, pkg string) {
+	for _, target := range targets {
+		files := s.data[target.Name()]
+		if len(files) == 0 {
+			continue
+		}
+		data := rule.NewRule(target.Kind(), target.Name())
+		data.SetAttr("data", files)
+		if err := rule.SquashRules(data, target, pkg+"/BUILD.bazel"); err != nil {
+			log.Fatalf("//%s:%s: gazelle:data: %v", pkg, target.Name(), err)
+		}
+	}
 }
 
 func needsPlaceholder(args language.GenerateArgs, name string) bool {
