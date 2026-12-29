@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.5 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.6 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -49,7 +49,8 @@ These measurements exclude capture, networking and the TV display pipeline.
    instructions to appear over the mountain landscape.
 2. On a Mac on the same LAN, open Control Center → Screen Mirroring and choose
    the displayed name. Select mirroring if macOS offers an extended display.
-   Enter the code shown on the TV if prompted.
+   Enter the code shown on the TV if prompted. Quick connections go directly
+   to the first frame. A connecting message appears after 450 ms if needed.
 3. Move a window, then play a 1080p60 clip in a browser for a minute.
    Check motion, TV sound and lip sync. Use screen mirroring throughout.
    The YouTube Cast button uses a different path.
@@ -67,6 +68,21 @@ the MirrorDecoder log reports elapsed time, frames received, frames decoded,
 frames sent to the surface and skipped pictures. Compare two samples during
 continuous motion to estimate throughput. Surface submissions do not measure
 physical display refresh or end-to-end latency.
+
+## Check the HDMI audio route
+
+On the tested Fire OS 6 stick, Oboe converted 44.1 kHz stereo to 48 kHz before
+the Android mixer. The primary HDMI output reported `FastMixer not initialized`
+and a 768-frame HAL buffer at 48 kHz. The receiver requests low latency and
+allows the normal mixer fallback. Keep the native rate supplied by AudioManager
+when changing devices. The rate printed by the outer Oboe stream can differ
+from the rate of the actual Android track.
+
+To verify another stick, compare the OboeAudio conversion log with the active
+track and output thread in `adb shell dumpsys media.audio_flinger`. Check during
+playback. [Android fast-track admission](https://source.android.com/docs/core/audio/latency/design)
+requires a fast mixer on the selected output. Matching the output rate alone
+does not enable one.
 
 ## Native receiver
 

@@ -22,6 +22,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Receiver receiver;
     private boolean visible, retry, pairing;
     private String name = "AirPlayTV";
+    private boolean waitingForVideo;
+    private final Runnable progress = () -> show(name, "Connecting…");
     private final Runnable videoTimeout = () -> failed("No video received from the decoder.");
     private final Runnable expirePin = () -> {
         pairing = false;
@@ -96,15 +98,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void clearPin() {
-        overlay.removeCallbacks(videoTimeout);
+        cancelVideoWait();
         overlay.removeCallbacks(expirePin);
         pairing = false;
         heading.setText("");
     }
 
+    private void cancelVideoWait() {
+        waitingForVideo = false;
+        overlay.removeCallbacks(progress);
+        overlay.removeCallbacks(videoTimeout);
+    }
+
     private void show(String title, String instruction) {
         picture.cancel();
-        overlay.removeCallbacks(videoTimeout);
         heading.setTextSize(pairing ? 78 : 48);
         heading.setLetterSpacing(pairing ? 0.12f : -0.025f);
         heading.setText(title);
@@ -113,6 +120,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     @Override public void ready(String registeredName) {
+        cancelVideoWait();
         name = registeredName;
         // A sender can close its first connection while waiting for the code.
         if (!pairing) show(name, "Open Control Center on your iPhone, iPad, or Mac.\nChoose Screen Mirroring, then select " + name + ".");
@@ -130,12 +138,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         overlay.setVisibility(View.GONE);
     }
 
+    @Override public void connecting() {
+        if (waitingForVideo || overlay.getVisibility() != View.VISIBLE) return;
+        waitingForVideo = true;
+        pairing = false;
+        overlay.removeCallbacks(expirePin);
+        // Go straight to the first frame on quick connections. Only the status
+        // message is delayed, and repeated video size changes cannot reset the timeout.
+        overlay.postDelayed(progress, 450);
+        overlay.postDelayed(videoTimeout, 10_000);
+    }
+
     @Override public void size(int width, int height) {
-        if (overlay.getVisibility() == View.VISIBLE) {
-            clearPin();
-            show(name, "Connecting…");
-            overlay.postDelayed(videoTimeout, 10_000);
-        }
+        connecting();
         picture.size(width, height);
     }
 

@@ -24,6 +24,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     interface Listener {
         void ready(String name);
         void pin(String code);
+        void connecting();
         void playing();
         void size(int width, int height);
         void failed(String reason);
@@ -204,7 +205,10 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
 
     @Override public void onMirrorRunning(boolean running) {
         if (running) {
-            post(() -> mirroring = true);
+            post(() -> {
+                mirroring = true;
+                listener.connecting();
+            });
             decoder.prepare();
         } else {
             decoder.reset();
