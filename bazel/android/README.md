@@ -18,3 +18,8 @@ repository downloads pinned Android archives and uses the upstream repository
 template so a system SDK is unnecessary. On hosts without Google build tools
 the Android targets and their consumers are incompatible. Portable tests can
 still run independently.
+
+For prebuilt native libraries, append `jni=@my_repo//:libs` to the directive.
+Each input must have the path suffix `<abi>/lib<name>.so`. Include the runtime
+dependencies for each ABI. Bazel packages these through the same native ZIP
+provider as `aar_import`, without compiling native code or requiring an NDK.

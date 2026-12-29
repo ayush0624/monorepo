@@ -39,7 +39,7 @@ func (w *wrapper) Kinds() map[string]rule.KindInfo {
 	kinds := map[string]rule.KindInfo{
 		apkKind: {
 			NonEmptyAttrs:  map[string]bool{"manifest": true, "srcs": true},
-			MergeableAttrs: map[string]bool{"custom_package": true, "manifest": true, "srcs": true, "visibility": true},
+			MergeableAttrs: map[string]bool{"jni": true, "custom_package": true, "manifest": true, "srcs": true, "visibility": true},
 		},
 	}
 	maps.Copy(kinds, w.Language.Kinds())
@@ -77,7 +77,7 @@ func generateAPKs(file *rule.File, result *language.GenerateResult) error {
 			return fmt.Errorf("duplicate target %q", name)
 		}
 		for _, input := range fields[2:] {
-			if _, err := label.Parse(input); err != nil {
+			if _, err := label.Parse(strings.TrimPrefix(input, "jni=")); err != nil {
 				return err
 			}
 		}
@@ -85,7 +85,21 @@ func generateAPKs(file *rule.File, result *language.GenerateResult) error {
 		target := rule.NewRule(apkKind, name)
 		target.SetAttr("custom_package", pkg)
 		target.SetAttr("manifest", fields[2])
-		target.SetAttr("srcs", fields[3:])
+		var sources, jni []string
+		for _, input := range fields[3:] {
+			if strings.HasPrefix(input, "jni=") {
+				jni = append(jni, strings.TrimPrefix(input, "jni="))
+			} else {
+				sources = append(sources, input)
+			}
+		}
+		if len(sources) == 0 {
+			return fmt.Errorf("expected at least one Java source for %s", name)
+		}
+		target.SetAttr("srcs", sources)
+		if len(jni) > 0 {
+			target.SetAttr("jni", jni)
+		}
 		target.SetAttr("visibility", []string{"//visibility:public"})
 		result.Gen = append(result.Gen, target)
 		result.Imports = append(result.Imports, nil)

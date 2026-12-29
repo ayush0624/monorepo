@@ -1,7 +1,9 @@
 # AirPlayTV
 
-This first build verifies installation and updates on Fire OS 6 or newer. It has
-no network permissions and does not receive AirPlay yet.
+Build 0.4 receives AirPlay screen mirroring while the app is open on Fire OS.
+It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
+Actual frame rate depends on the sender, network and decoder. Direct video
+handoff and protected playback are outside this test.
 
 ## Deploy from macOS or x86-64 Linux
 
@@ -17,10 +19,42 @@ bazel run //projects/airplaytv/deploy -- --ip 192.168.1.42
 ```
 
 Approve the debugging prompt on the TV. The installer checks Android API level
-and native library compatibility before installing and launching the test app.
-Check for **AirPlayTV installed**, build 0.3, the model and API level. Press
-Back and repeat the command to check in-place updates. Turn off ADB debugging
-when finished.
+and native library compatibility before installing and launching AirPlayTV.
+Turn off ADB debugging when finished.
+
+## Test screen mirroring
+
+1. Leave AirPlayTV open. Wait for the receiver name and Screen Mirroring
+   instructions to appear over the mountain landscape.
+2. On a Mac on the same LAN, open Control Center → Screen Mirroring and choose
+   the displayed name. Select mirroring if macOS offers an extended display.
+   Enter the code shown on the TV if prompted.
+3. Move a window, then play a 1080p60 clip in a browser for a minute.
+   Check motion, TV sound and lip sync. Use screen mirroring throughout.
+   The YouTube Cast button uses a different path.
+4. Stop mirroring in Control Center. The landscape should return. Reconnect
+   without restarting the app, then disconnect again.
+5. Repeat from iPhone Control Center → Screen Mirroring. Rotate a locally
+   recorded video between portrait and landscape and check the proportions.
+6. Press Back on the Fire TV remote. The receiver should disappear from
+   discovery after the sender refreshes its list.
+
+If the receiver is missing, check for guest Wi-Fi isolation or a VPN blocking
+local discovery. On macOS, `dns-sd -B _airplay._tcp local.` should list the
+receiver while the app is open. Press Ctrl-C to finish. For performance checks,
+the MirrorDecoder log reports elapsed milliseconds, received frames, rendered
+frames and input timeouts every 300 rendered frames and at disconnect. Compare
+two samples during continuous motion to estimate rendered frames per second.
+
+## Native receiver
+
+Bazel pins the [Android AirPlay Server v0.0.36 release](https://github.com/jqssun/android-airplay-server/releases/tag/v0.0.36)
+and packages its UxPlay-based JNI engine and runtime libraries for ARMv7 and
+ARM64. The upstream UI, manifest and application classes are excluded.
+See the [exact upstream source](https://github.com/jqssun/android-airplay-server/tree/a46cca0a6a1274e9e33c0e750f0f1c1eb1d881ea)
+and [GPLv3 license](https://github.com/jqssun/android-airplay-server/blob/a46cca0a6a1274e9e33c0e750f0f1c1eb1d881ea/LICENSE).
+This build is for private device testing. Review licensing and corresponding
+source requirements before redistributing an APK.
 
 ## Build and test
 

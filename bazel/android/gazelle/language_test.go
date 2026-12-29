@@ -65,3 +65,16 @@ func (s *APKSuite) TestRejectsDuplicateTargets() {
 	file := s.load("# gazelle:android_apk receiver com.example.tv Manifest.xml First.java\n# gazelle:android_apk receiver com.example.tv Manifest.xml Second.java\n")
 	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "duplicate")
 }
+
+func (s *APKSuite) TestSeparatesPrebuiltLibrariesFromSources() {
+	file := s.load("# gazelle:android_apk demo com.example.demo Manifest.xml Main.java jni=@external//:libs jni=:more\n")
+	result := s.plugin.GenerateRules(language.GenerateArgs{File: file})
+	s.Require().Len(result.Gen, 1)
+	s.Equal([]string{"Main.java"}, result.Gen[0].AttrStrings("srcs"))
+	s.Equal([]string{"@external//:libs", ":more"}, result.Gen[0].AttrStrings("jni"))
+}
+
+func (s *APKSuite) TestNativeLibrariesStillRequireSource() {
+	file := s.load("# gazelle:android_apk demo com.example.demo Manifest.xml jni=:libs\n")
+	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "Java source")
+}

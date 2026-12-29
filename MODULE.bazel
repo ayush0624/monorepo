@@ -125,6 +125,7 @@ swift_deps.from_package(
 )
 use_repo(swift_deps, "swift_deps_info", "swift_package", "swiftpkg_async_http_client", "swiftpkg_postgres_nio")
 
+bazel_dep(name = "rules_cc", version = "0.2.29")
 bazel_dep(name = "rules_android", version = "0.8.3")
 
 android_sdk = use_repo_rule("//bazel/android:sdk.bzl", "android_sdk")
@@ -137,3 +138,20 @@ bazel_dep(name = "rules_java", version = "10.0.0")
 bazel_dep(name = "rules_shell", version = "0.6.1")
 java_toolchains = use_extension("@rules_java//java:extensions.bzl", "toolchains")
 use_repo(java_toolchains, "remote_java_tools")
+
+# Only the JNI receiver and its runtime dependencies, no upstream app code or resources.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+http_archive(
+    name = "airplay_engine",
+    build_file_content = """
+LIBRARIES = ["libairplay_native.so", "libc++_shared.so", "libcrypto.so", "liboboe.so"]
+filegroup(
+    name = "receiver",
+    srcs = ["lib/" + abi + "/" + lib for abi in ["armeabi-v7a", "arm64-v8a"] for lib in LIBRARIES],
+    visibility = ["//visibility:public"],
+)
+""",
+    sha256 = "b8c7c595ed93f91562feedce92c27800f08f9c84df424f6ac2045e82324cf2a4",
+    type = "zip",
+    urls = ["https://github.com/jqssun/android-airplay-server/releases/download/v0.0.36/app-release.apk"],
+)
