@@ -18,7 +18,7 @@ bazel run //projects/airplaytv/deploy -- --ip 192.168.1.42
 
 Approve the debugging prompt on the TV. The installer checks Android API level
 and native library compatibility before installing and launching the test app.
-Check for **AirPlayTV installed**, build 0.2, the model and API level. Press
+Check for **AirPlayTV installed**, build 0.3, the model and API level. Press
 Back and repeat the command to check in-place updates. Turn off ADB debugging
 when finished.
 
@@ -51,7 +51,7 @@ The launcher and TV banner use PNGs for compatibility with older launchers.
 After editing the SVG sources, run this from `projects/airplaytv` with librsvg.
 
 ```sh
-for asset in icon banner; do
-  rsvg-convert "artwork/$asset.svg" -o "fireos/res/drawable-nodpi/$asset.png"
-done
+rsvg-convert -w 96 artwork/icon.svg -o fireos/res/mipmap-xhdpi/ic_launcher.png
+rsvg-convert -w 192 artwork/icon.svg -o fireos/res/mipmap-xxxhdpi/ic_launcher.png
+rsvg-convert -w 320 artwork/banner.svg -o fireos/res/drawable-xhdpi/banner.png
 ```

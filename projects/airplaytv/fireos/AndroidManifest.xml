@@ -1,15 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ayush0624.airplaytv"
-    android:versionCode="2"
-    android:versionName="0.2">
+    android:versionCode="3"
+    android:versionName="0.3">
     <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <application android:icon="@drawable/icon" android:banner="@drawable/banner"
+    <application android:icon="@mipmap/ic_launcher" android:logo="@mipmap/ic_launcher" android:banner="@drawable/banner"
         android:label="AirPlayTV" android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <activity android:name=".MainActivity" android:exported="true"
+            android:icon="@mipmap/ic_launcher" android:logo="@mipmap/ic_launcher"
+            android:banner="@drawable/banner" android:label="AirPlayTV"
             android:screenOrientation="landscape">
-            <intent-filter>
+            <intent-filter android:icon="@mipmap/ic_launcher" android:label="AirPlayTV">
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
