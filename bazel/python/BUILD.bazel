@@ -1,5 +1,6 @@
 load("@rules_python_gazelle_plugin//manifest:defs.bzl", "gazelle_python_manifest")
 load("@rules_uv//uv:pip.bzl", "pip_compile")
+load(":defs.bzl", "bundled_pip_library")
 
 exports_files(["pylock.toml"])
 
@@ -19,4 +20,10 @@ gazelle_python_manifest(
     modules_mapping = "@pypi//:modules_mapping",
     pip_repository_name = "pypi",
     requirements = "pylock.toml",
+)
+
+bundled_pip_library(
+    name = "sqlalchemy",
+    visibility = ["//:__subpackages__"],
+    deps = ["@pypi//psycopg2_binary"],
 )

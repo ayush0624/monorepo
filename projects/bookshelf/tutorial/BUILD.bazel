@@ -9,9 +9,9 @@ py_library(
     ],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//bazel/python:sqlalchemy",
         "@pypi//fastapi",
         "@pypi//pydantic",
-        "@pypi//sqlalchemy",
     ],
 )
 

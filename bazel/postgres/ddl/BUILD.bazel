@@ -4,7 +4,7 @@ py_library(
     name = "ddl",
     srcs = ["compiler.py"],
     visibility = ["//:__subpackages__"],
-    deps = ["@pypi//sqlalchemy"],
+    deps = ["//bazel/python:sqlalchemy"],
 )
 
 py_binary(
@@ -14,6 +14,6 @@ py_binary(
     visibility = ["//:__subpackages__"],
     deps = [
         ":ddl",
-        "@pypi//sqlalchemy",
+        "//bazel/python:sqlalchemy",
     ],
 )

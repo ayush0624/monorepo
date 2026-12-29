@@ -1,16 +1,14 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 
-
-class Settings(BaseSettings):
-    DB_URL: str
-    JWT_SECRET: str
-
-    model_config = SettingsConfigDict(
-        env_file=f"{Path.home()}/.env",
-        env_prefix="CONCORD_",
-        extra="ignore",
-    )
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-settings = Settings()  # type: ignore
+class DatabaseSettings(BaseSettings):
+    database_url: str = Field(validation_alias="DATABASE_URL", min_length=1)
+
+    model_config = SettingsConfigDict(env_file=Path.home() / ".env", extra="ignore")
+
+
+class Settings(DatabaseSettings):
+    jwt_secret: str = Field(validation_alias="CONCORD_JWT_SECRET", min_length=1)

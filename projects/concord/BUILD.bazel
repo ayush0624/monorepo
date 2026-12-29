@@ -1,0 +1,9 @@
+load("//bazel/devserver:defs.bzl", "devserver")
+
+# gazelle:devserver dev //projects/concord/db:database //projects/concord/app:app_bin
+
+devserver(
+    name = "dev",
+    apps = ["//projects/concord/app:app_bin"],
+    postgres = "//projects/concord/db:database",
+)

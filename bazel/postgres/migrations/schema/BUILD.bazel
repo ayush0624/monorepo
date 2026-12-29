@@ -6,10 +6,10 @@ py_library(
     visibility = ["//:__subpackages__"],
     deps = [
         "//bazel/postgres/migrations",
+        "//bazel/python:sqlalchemy",
         "//common/python/postgres",
         "//common/python/postgres/db",
         "@pypi//alembic",
         "@pypi//docker",
-        "@pypi//sqlalchemy",
     ],
 )

@@ -1,14 +1,25 @@
 load("//bazel/python:defs.bzl", "pytest_test")
 
+# gazelle:data :test_projects //projects/concord/db:database.schema
+
 pytest_test(
-    name = "test_crud",
-    srcs = ["test_crud.py"],
-    env = {
-        "CONCORD_DB_URL": "sqlite://",
-        "CONCORD_JWT_SECRET": "test-only",
-    },
+    name = "test_health",
+    srcs = ["test_health.py"],
     deps = [
         "//common/python/fastapi/testing",
         "//projects/concord/app",
+        "//projects/concord/app/common",
+    ],
+)
+
+pytest_test(
+    name = "test_projects",
+    srcs = ["test_projects.py"],
+    data = ["//projects/concord/db:database.schema"],
+    deps = [
+        "//common/python/fastapi/testing",
+        "//common/python/postgres/testing",
+        "//projects/concord/app",
+        "//projects/concord/app/common",
     ],
 )

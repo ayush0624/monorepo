@@ -10,7 +10,7 @@ py_library(
     name = "models",
     srcs = ["models.py"],
     visibility = ["//:__subpackages__"],
-    deps = ["@pypi//sqlalchemy"],
+    deps = ["//bazel/python:sqlalchemy"],
 )
 
 postgres_database(

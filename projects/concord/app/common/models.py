@@ -28,7 +28,7 @@ class Project(Base):
     created_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        server_default=text("'now'"),
+        server_default=text("now()"),
     )
 
     owner_id: Mapped[int] = mapped_column(
@@ -50,7 +50,7 @@ class User(Base):
     created_at: Mapped[DateTime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
-        server_default=text("'now'"),
+        server_default=text("now()"),
     )
 
     projects: Mapped[List["Project"]] = relationship(

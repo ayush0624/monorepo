@@ -7,10 +7,10 @@ pytest_test(
         "//bazel/postgres/migrations",
         "//bazel/postgres/migrations/schema",
         "//bazel/postgres/migrations/testing",
+        "//bazel/python:sqlalchemy",
         "//common/python/postgres/testing",
         "//common/python/testing:base",
         "@pypi//alembic",
         "@pypi//psycopg2_binary",
-        "@pypi//sqlalchemy",
     ],
 )

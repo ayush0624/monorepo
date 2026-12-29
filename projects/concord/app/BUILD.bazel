@@ -5,15 +5,14 @@ py_library(
     srcs = ["api.py"],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//bazel/python:sqlalchemy",
         "//common/python/fastapi",
         "//projects/concord/app/common",
         "//projects/concord/app/projects",
         "//projects/concord/app/users",
         "@pypi//email_validator",  #keep
         "@pypi//fastapi",
-        "@pypi//psycopg2_binary",  #keep
         "@pypi//python_multipart",  #keep
-        "@pypi//sqlalchemy",
     ],
 )
 
@@ -24,6 +23,7 @@ py_binary(
     visibility = ["//:__subpackages__"],
     deps = [
         ":app",
+        "//projects/concord/app/common",
         "@pypi//uvicorn",
     ],
 )

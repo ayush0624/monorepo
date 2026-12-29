@@ -8,10 +8,10 @@ py_library(
     ],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//bazel/python:sqlalchemy",
         "//projects/concord/app/common",
         "//projects/concord/app/users",
         "@pypi//fastapi",
         "@pypi//pydantic",
-        "@pypi//sqlalchemy",
     ],
 )

@@ -6,9 +6,9 @@ pytest_test(
     deps = [
         "//bazel/postgres/migrations",
         "//bazel/postgres/migrations/testing",
+        "//bazel/python:sqlalchemy",
         "//common/python/postgres/testing",
         "@pypi//alembic",
         "@pypi//psycopg2_binary",
-        "@pypi//sqlalchemy",
     ],
 )

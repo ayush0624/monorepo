@@ -1,21 +1,15 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
-from typing import Generator
-from projects.concord.app.common.config import settings
+from collections.abc import Iterator
 
-SQLALCHEMY_DB_URL = settings.DB_URL
-
-engine = create_engine(SQLALCHEMY_DB_URL)
-SessionLocal = sessionmaker(autoflush=False, autocommit=False, bind=engine)
+from fastapi import Request
+from sqlalchemy import Engine, create_engine, make_url
+from sqlalchemy.orm import Session
 
 
-def get_db() -> Generator[Session]:
-    db = SessionLocal()
-    try:
-        yield db
-        db.commit()
-    except:
-        db.rollback()
-        raise
-    finally:
-        db.close()
+def postgres_engine(database_url: str) -> Engine:
+    url = make_url(database_url).set(drivername="postgresql+psycopg2")
+    return create_engine(url, hide_parameters=True)
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    with request.app.state.sessions() as session:
+        yield session

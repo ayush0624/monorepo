@@ -1,12 +1,9 @@
 from jose import jwt, JWTError
-from typing import Dict
 from datetime import datetime, timedelta, timezone
 from pydantic import BaseModel, ValidationError
-from fastapi import Depends, status, HTTPException
+from fastapi import Request, Depends, status, HTTPException
 from fastapi.security import OAuth2PasswordBearer
-from projects.concord.app.common.config import settings
 
-SECRET_KEY = settings.JWT_SECRET
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
@@ -26,15 +23,12 @@ class JWTResponse(BaseModel):
     token_type: str = "bearer"
 
 
-def create_access_token(data: Dict):
-    to_encode = data.copy()
-    expires_in = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    expiration_time = datetime.now(timezone.utc) + expires_in
-    to_encode.update({"exp": expiration_time})
-
-    token = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-    return token
+def create_access_token(payload: JWTPayload, secret: str) -> str:
+    expires = datetime.now(timezone.utc) + timedelta(
+        minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    token = JWTToken(user_id=payload.user_id, exp=expires)
+    return jwt.encode(token.model_dump(), secret, algorithm=ALGORITHM)
 
 
 class CredentialsException(HTTPException):
@@ -46,9 +40,11 @@ class CredentialsException(HTTPException):
         )
 
 
-def get_current_user_id(token: str = Depends(oath2_scheme)) -> int:
+def get_current_user_id(request: Request, token: str = Depends(oath2_scheme)) -> int:
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(
+            token, request.app.state.jwt_secret, algorithms=[ALGORITHM]
+        )
         jwt_token = JWTToken(**payload)
     except JWTError as e:
         raise CredentialsException(f"Invalid JWT Token: {e}")
