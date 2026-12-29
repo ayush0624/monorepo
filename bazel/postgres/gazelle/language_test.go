@@ -163,6 +163,23 @@ func (s *GenerationSuite) TestDevserverGroupsApplications() {
 	s.Equal([]string{":backend", "//web:frontend"}, result.Gen[0].AttrStrings("apps"))
 }
 
+func (s *GenerationSuite) TestDevserverInheritsBundledAppPlatform() {
+	args := s.configure("app", `# gazelle:devserver dev :database :backend :Desktop
+# gazelle:devserver portable :database //other:Desktop
+`)
+	app := rule.NewRule("macos_application", "Desktop")
+	app.SetAttr("tags", []string{"macos-bundle"})
+	app.SetAttr("target_compatible_with", []string{"@platforms//os:macos"})
+	args.OtherGen = []*rule.Rule{app}
+
+	result := s.plugin.GenerateRules(args)
+	s.Require().Len(result.Gen, 2)
+	s.Equal([]string{"macos-bundle"}, result.Gen[0].AttrStrings("tags"))
+	s.Equal([]string{"@platforms//os:macos"}, result.Gen[0].AttrStrings("target_compatible_with"))
+	s.Nil(result.Gen[1].Attr("tags"))
+	s.Nil(result.Gen[1].Attr("target_compatible_with"))
+}
+
 func (s *GenerationSuite) TestRemovedDevserver() {
 	args := s.configure("app", `devserver(name="dev", postgres=":database", apps=[":app"])`)
 	result := s.plugin.GenerateRules(args)

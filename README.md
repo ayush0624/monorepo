@@ -25,7 +25,6 @@ root. Run `bazel run //:autofix` to regenerate BUILD files, then
 `--config=no-buildbuddy` without BuildBuddy credentials.
 
 CI runs Go, Python, and native Swift tests together on Ubuntu ARM64.
-The [Budget App](projects/budget_app/README.md) builds locally with Xcode.
 See the [Swift build guide](bazel/swift/README.md) for Gazelle conventions
 and the optional Linux cross-build.
 
