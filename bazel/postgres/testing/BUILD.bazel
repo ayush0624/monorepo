@@ -1,0 +1,19 @@
+load("@rules_python//python:defs.bzl", "py_library")
+load("//bazel/postgres:defs.bzl", "postgres_database")
+
+# gazelle:python_generation_mode file
+
+package(default_testonly = True)
+
+postgres_database(
+    name = "database",
+    migrations = "//bazel/postgres/testing/migrations",
+    models = ":models",
+)
+
+py_library(
+    name = "models",
+    srcs = ["models.py"],
+    visibility = ["//:__subpackages__"],
+    deps = ["@pypi//sqlalchemy"],
+)

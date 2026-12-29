@@ -1,0 +1,13 @@
+load("@rules_python//python:defs.bzl", "py_binary")
+
+py_binary(
+    name = "cli_bin",
+    srcs = ["__main__.py"],
+    main = "__main__.py",
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//bazel/postgres/migrations",
+        "//bazel/postgres/migrations/schema",
+        "//common/python/runfiles",
+    ],
+)

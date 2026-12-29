@@ -1,0 +1,15 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+# gazelle:python_generation_mode package
+
+package(default_testonly = True)
+
+py_library(
+    name = "migrations",
+    srcs = ["create_notes.py"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "@pypi//alembic",
+        "@pypi//sqlalchemy",
+    ],
+)
