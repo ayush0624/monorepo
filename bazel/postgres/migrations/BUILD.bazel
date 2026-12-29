@@ -2,10 +2,14 @@ load("@rules_python//python:defs.bzl", "py_library")
 
 py_library(
     name = "migrations",
-    srcs = ["controller.py"],
+    srcs = [
+        "controller.py",
+        "errors.py",
+    ],
     visibility = ["//:__subpackages__"],
     deps = [
         "@pypi//alembic",
+        "@pypi//psycopg2_binary",
         "@pypi//sqlalchemy",
     ],
 )

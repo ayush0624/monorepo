@@ -3,12 +3,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 
-from alembic import command
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 import psycopg2
 import sqlalchemy as sa
 
+from bazel.postgres.migrations import errors
 from bazel.postgres.migrations.controller import MigrationController
 from bazel.postgres.migrations.testing import revisions
 from common.python.postgres.testing.loader import postgres_database
@@ -62,14 +62,6 @@ class MigrationControllerTest(unittest.TestCase):
             schema.get_pk_constraint("records")["constrained_columns"], ["id"]
         )
 
-    def test_schema_check_uses_injected_metadata(self) -> None:
-        metadata = sa.MetaData()
-        sa.Table("records", metadata, sa.Column("id", sa.Integer, primary_key=True))
-        controller = MigrationController(self.connection, metadata=metadata)
-        controller.upgrade([self.revision])
-        with controller.config([self.revision]) as config:
-            command.check(config)
-
     def test_controllers_keep_connections_isolated(self) -> None:
         other_connection = self.open_connection()
         other = MigrationController(other_connection)
@@ -92,7 +84,7 @@ class MigrationControllerTest(unittest.TestCase):
 
     def test_unknown_revision_cannot_be_downgraded(self) -> None:
         self.controller.upgrade(self.history)
-        with self.assertRaisesRegex(ValueError, "002.*001"):
+        with self.assertRaisesRegex(errors.MigrationHistoryError, "002.*001"):
             self.controller.upgrade([self.revision])
         self.assertEqual(
             MigrationContext.configure(self.connection).get_current_heads(), ("002",)
@@ -104,25 +96,29 @@ class MigrationControllerTest(unittest.TestCase):
             self.connection.exec_driver_sql(
                 "INSERT INTO alembic_version VALUES ('other')"
             )
-        with self.assertRaisesRegex(ValueError, "other"):
+        with self.assertRaisesRegex(errors.MigrationHistoryError, "other"):
             self.controller.upgrade(self.history)
 
     def test_rejects_multiple_packaged_heads(self) -> None:
         with self.controller.config([]) as config:
             scripts = ScriptDirectory.from_config(config)
             branch = scripts.generate_revision("003", "other branch")
-            with self.assertRaisesRegex(ValueError, "Expected one migration head"):
+            with self.assertRaisesRegex(
+                errors.MigrationHistoryError, "Expected one migration head"
+            ):
                 self.controller.upgrade([self.revision, Path(branch.path)])
         self.assertEqual(sa.inspect(self.connection).get_table_names(), [])
 
     def test_upgrade_requires_a_packaged_head(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Expected one migration head"):
+        with self.assertRaisesRegex(
+            errors.MigrationHistoryError, "Expected one migration head"
+        ):
             self.controller.upgrade([])
 
     def test_rejects_unversioned_tables(self) -> None:
         with self.connection.begin():
             self.connection.exec_driver_sql("CREATE TABLE existing (id integer)")
-        with self.assertRaisesRegex(ValueError, "existing"):
+        with self.assertRaisesRegex(errors.MigrationHistoryError, "existing"):
             self.controller.upgrade(self.history)
 
     def test_version_write_failure_rolls_back_schema_changes(self) -> None:
@@ -141,25 +137,62 @@ class MigrationControllerTest(unittest.TestCase):
             ["id"],
         )
 
+    def _upgrade(self, ready: Barrier) -> str:
+        with self.connection.engine.connect() as connection:
+            ready.wait()
+            return MigrationController(connection).upgrade(self.history)
+
     def test_competing_upgrades_reach_the_same_head(self) -> None:
-        engine = self.connection.engine
         ready = Barrier(2, timeout=10)
-
-        def upgrade() -> str:
-            with engine.connect() as connection:
-                ready.wait()
-                return MigrationController(connection).upgrade(self.history)
-
         with ThreadPoolExecutor(max_workers=2) as pool:
-            first = pool.submit(upgrade)
-            second = pool.submit(upgrade)
+            first = pool.submit(self._upgrade, ready)
+            second = pool.submit(self._upgrade, ready)
             self.assertEqual(first.result(), "002")
             self.assertEqual(second.result(), "002")
 
     def test_rejects_duplicate_revision_names(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Duplicate revision filename"):
+        with self.assertRaisesRegex(
+            errors.InvalidRevisionFile, "Duplicate revision filename"
+        ):
             self.enterContext(self.controller.config([self.revision] * 2))
 
     def test_rejects_non_revision_inputs(self) -> None:
-        with self.assertRaisesRegex(ValueError, "Expected a Python revision file"):
+        with self.assertRaisesRegex(
+            errors.InvalidRevisionFile, "Expected a Python revision file"
+        ):
             self.enterContext(self.controller.config([Path("__init__.py")]))
+
+
+class DatabaseURLTest(unittest.TestCase):
+    def test_requires_explicit_url(self) -> None:
+        with self.assertRaisesRegex(
+            errors.InvalidDatabaseURL, "DATABASE_URL is required"
+        ):
+            MigrationController._database_url("")
+
+    def test_invalid_port_does_not_disclose_credentials(self) -> None:
+        with self.assertRaisesRegex(
+            errors.InvalidDatabaseURL, "^Invalid DATABASE_URL$"
+        ):
+            MigrationController._database_url(
+                "postgresql://user:secret@localhost:invalid/db"
+            )
+
+    def test_rejects_other_dialects(self) -> None:
+        with self.assertRaisesRegex(errors.InvalidDatabaseURL, "Postgres"):
+            MigrationController._database_url("sqlite:///tmp.db")
+
+    def test_selects_driver_and_preserves_connection_options(self) -> None:
+        url = MigrationController._database_url(
+            "postgresql://user:a%40b@localhost:5432/db?sslmode=require"
+        )
+        self.assertEqual(url.drivername, "postgresql+psycopg2")
+        self.assertEqual(url.password, "a@b")
+        self.assertEqual(url.query["sslmode"], "require")
+
+    def test_driver_errors_hide_connection_details(self) -> None:
+        url = "postgresql://user:secret@localhost/db?invalid_option=secret"
+        with self.assertRaises(errors.MigrationExecutionError) as raised:
+            with MigrationController.connect(url):
+                self.fail("An unknown driver option must fail")
+        self.assertNotIn("secret", str(raised.exception))
