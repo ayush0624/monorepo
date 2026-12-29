@@ -1,5 +1,25 @@
 # ✅ Concord — Personal Linear-Style Task Management Backend
 
+## Local development
+
+Set `CONCORD_JWT_SECRET` in the environment or `~/.env` and start Docker.
+Run `bazel run //projects/concord:dev` or use
+`ibazel run --config=dev //projects/concord:dev` to watch for changes.
+Check the server with `curl http://localhost:8000/ping`.
+
+Concord keeps a database for this worktree on the shared `monorepo-postgres`
+container. The devserver applies pending revisions from `db/migrations/` before
+starting Concord and passes the database URL in `DATABASE_URL`.
+For a directly launched app, rename `CONCORD_DB_URL` to `DATABASE_URL` in
+your local settings and supply an already migrated database.
+
+The new database starts empty. Existing containers and volumes stay untouched.
+To transfer existing data, back it up with `pg_dump -Fc` and verify the
+archive with `pg_restore --list`. Restore into a separate empty database with
+`pg_restore --no-owner --exit-on-error` and verify the projects and owners
+before pointing the direct app at it. Older projects without an owner need
+an explicit ownership mapping before revision `561b4ae1e7cd` can run.
+
 **Goal:** Build a high-performance backend for managing your everyday tasks and projects — inspired by **Linear**, but built from scratch using **FastAPI**, **Postgres**, **SQLModel**, and **Alembic**.  
 
 ---

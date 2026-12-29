@@ -5,8 +5,8 @@ pytest_test(
     srcs = ["test_compiler.py"],
     deps = [
         "//bazel/postgres/ddl",
+        "//bazel/python:sqlalchemy",
         "//common/python/postgres/testing",
         "@pypi//psycopg2_binary",
-        "@pypi//sqlalchemy",
     ],
 )

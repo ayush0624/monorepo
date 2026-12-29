@@ -6,11 +6,11 @@ load("@rules_uv//uv:venv.bzl", "create_venv", "sync_venv")
 # gazelle:python_extension enabled
 # gazelle:python_root
 # gazelle:python_manifest_file_name bazel/python/gazelle_python.yaml
+# gazelle:resolve py sqlalchemy //bazel/python:sqlalchemy
 # gazelle:map_kind py_test pytest_test //bazel/python:defs.bzl
 
 exports_files([
     ".ruff.toml",
-    "alembic.ini",
 ])
 
 gazelle_binary(

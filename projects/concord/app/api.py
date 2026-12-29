@@ -1,4 +1,4 @@
-from fastapi import FastAPI, status, Depends, HTTPException
+from fastapi import FastAPI, Request, status, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from common.python.fastapi.health import create_health_router
 from projects.concord.app.common.models import User
@@ -11,16 +11,23 @@ from projects.concord.app.common.oath2 import (
 )
 from projects.concord.app.projects.router import router as projects_router
 from projects.concord.app.users.router import router as users_router
-from sqlalchemy.orm import Session
-
-app = FastAPI()
-app.include_router(create_health_router())
-app.include_router(projects_router)
-app.include_router(users_router)
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
 
 
-@app.post("/login", response_model=JWTResponse)
+def create_app(engine: Engine, jwt_secret: str) -> FastAPI:
+    app = FastAPI()
+    app.state.sessions = sessionmaker(bind=engine, autoflush=False)
+    app.state.jwt_secret = jwt_secret
+    app.include_router(create_health_router())
+    app.include_router(projects_router)
+    app.include_router(users_router)
+    app.add_api_route("/login", login, methods=["POST"], response_model=JWTResponse)
+    return app
+
+
 def login(
+    request: Request,
     attempted_login: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
@@ -38,6 +45,6 @@ def login(
         )
 
     payload = JWTPayload(user_id=db_user.id)
-    access_token = create_access_token(data=payload.model_dump())
+    access_token = create_access_token(payload, request.app.state.jwt_secret)
 
     return JWTResponse(access_token=access_token)

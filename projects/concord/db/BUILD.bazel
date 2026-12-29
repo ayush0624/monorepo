@@ -1,0 +1,9 @@
+load("//bazel/postgres:defs.bzl", "postgres_database")
+
+# gazelle:postgres_database database //projects/concord/app/common //projects/concord/db/migrations
+
+postgres_database(
+    name = "database",
+    migrations = "//projects/concord/db/migrations",
+    models = "//projects/concord/app/common",
+)

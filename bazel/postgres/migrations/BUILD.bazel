@@ -8,8 +8,8 @@ py_library(
     ],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//bazel/python:sqlalchemy",
         "@pypi//alembic",
         "@pypi//psycopg2_binary",
-        "@pypi//sqlalchemy",
     ],
 )

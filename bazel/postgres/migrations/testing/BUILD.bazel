@@ -11,8 +11,8 @@ py_library(
     ],
     visibility = ["//:__subpackages__"],
     deps = [
+        "//bazel/python:sqlalchemy",
         "//common/python/runfiles",
         "@pypi//alembic",
-        "@pypi//sqlalchemy",
     ],
 )
