@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "project",
+    srcs = [
+        "application.go",
+        "module.go",
+    ],
+    importpath = "github.com/ayush0624/monorepo/bazel/swift/gazelle/internal/project",
+    visibility = ["//bazel/swift/gazelle:__subpackages__"],
+    deps = ["@net_howett_plist//:plist"],
+)
+
+go_test(
+    name = "project_test",
+    srcs = ["application_test.go"],
+    embed = [":project"],
+    deps = [
+        "@com_github_stretchr_testify//suite",
+        "@net_howett_plist//:plist",
+    ],
+)

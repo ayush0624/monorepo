@@ -1,31 +1,22 @@
+import BudgetCore
+import Foundation
 import XCTest
-@testable import BudgetAppLib
 
-@MainActor
 final class DataStoreTests: XCTestCase {
-    var dataStore: DataStore!
-    var tempDirectory: URL!
-    
-    override func setUp() {
-        super.setUp()
-        // Use a unique subdirectory of the system temp directory
-        tempDirectory = FileManager.default.temporaryDirectory
+    private func makeTemporaryDirectory() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
-        
-        // Pass your tempDirectory as baseURL to DataStore
-        dataStore = DataStore(
-            fileManager: FileManager.default,
-            baseURL: tempDirectory
-        )
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        addTeardownBlock {
+            try FileManager.default.removeItem(at: directory)
+        }
+        return directory
     }
-    
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: tempDirectory)
-        super.tearDown()
-    }
-    
+
+    @MainActor
     func testAddTransaction() async throws {
+        let directory = try makeTemporaryDirectory()
+        let store = DataStore(baseURL: directory)
         let transaction = Transaction(
             title: "Test",
             amount: 100.0,
@@ -33,34 +24,26 @@ final class DataStoreTests: XCTestCase {
             category: "Food",
             type: .expense
         )
-        
-        try await dataStore.addTransaction(transaction)
-        
-        XCTAssertEqual(
-            dataStore.transactions.count, 
-            1, 
-            "Expected exactly 1 transaction after adding one, but found \(dataStore.transactions.count)"
-        )
-        XCTAssertEqual(
-            dataStore.transactions.first?.title, 
-            "Test", 
-            "Expected newly added transaction to have title \"Test\""
-        )
+        try store.addTransaction(transaction)
+
+        let reloaded = DataStore(baseURL: directory)
+        try reloaded.loadData()
+        XCTAssertEqual(reloaded.transactions.count, 1)
+        XCTAssertEqual(reloaded.transactions.first?.id, transaction.id)
+        XCTAssertEqual(reloaded.transactions.first?.title, transaction.title)
     }
-    
+
+    @MainActor
     func testAddCategory() async throws {
+        let directory = try makeTemporaryDirectory()
+        let store = DataStore(baseURL: directory)
         let category = Category(name: "Food", subcategories: ["Groceries", "Restaurants"])
-        try await dataStore.addCategory(category)
-        
-        XCTAssertEqual(
-            dataStore.categories.count, 
-            1, 
-            "Expected exactly 1 category after adding one, but found \(dataStore.categories.count)"
-        )
-        XCTAssertEqual(
-            dataStore.categories.first?.name, 
-            "Food", 
-            "Expected newly added category to have name \"Food\""
-        )
+        try store.addCategory(category)
+
+        let reloaded = DataStore(baseURL: directory)
+        try reloaded.loadData()
+        XCTAssertEqual(reloaded.categories.count, 1)
+        XCTAssertEqual(reloaded.categories.first?.id, category.id)
+        XCTAssertEqual(reloaded.categories.first?.name, category.name)
     }
 }

@@ -5,9 +5,6 @@
 # Enable Go race detection
 build --@rules_go//go/config:race
 
-# Use the Go SDK installed by Bazel
-build --incompatible_use_specific_tool_files=false
-
 # Enable Python Linters
 build --aspects=//bazel:lint.bzl%ruff
 build --@aspect_rules_lint//lint:fail_on_violation
@@ -27,7 +24,19 @@ build:no-buildbuddy --remote_cache= --bes_backend= --bes_results_url=
 
 test --test_output=errors
 test:ci --keep_going
+# macos_application transitions to macOS before target compatibility checks.
+build:ci --build_tag_filters=-macos-bundle
 
-# Keep installed CLIs fast. Go 1.22 needs the system linker for modern macOS.
+# Keep installed CLIs fast. Use the system linker for macOS.
 build:brew --@rules_go//go/config:race=false
 build:brew --@rules_go//go/config:gc_linkopts=-linkmode=external
+
+# Build macOS arm64 bundles on Linux. See bazel/swift/README.md for SDK setup.
+startup --host_jvm_args=-DBAZEL_TRACK_SOURCE_DIRECTORIES=1
+common:applecross --incompatible_repo_env_ignores_action_env
+build:applecross --platforms=@build_bazel_apple_support//platforms:macos_arm64
+build:applecross --extra_toolchains=@apple_cross_toolchain//:cc-toolchain-darwin_arm64,@apple_cross_toolchain//:swift-toolchain-darwin_arm64
+build:applecross --xcode_version_config=@apple_cross_toolchain//:host_xcodes
+build:applecross --@build_bazel_rules_apple//apple:sdk_tool_files=@apple_cross_toolchain//:sdk_tool_files
+build:applecross --action_env=DEVELOPER_DIR=external/rules_applecross++apple_cross_toolchain+apple_cross_toolchain/Xcode.app/Contents/Developer
+build:applecross --action_env=PATH=external/rules_applecross++apple_cross_toolchain+apple_cross_toolchain/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/bin:/usr/bin:/usr/local/bin

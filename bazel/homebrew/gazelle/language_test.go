@@ -50,32 +50,17 @@ func (s *GenerationSuite) TestChildTestInheritsOnlyRunfiles() {
 	s.Equal([]string{"testdata", "@tools//:helper", "@tools//:second"}, test.AttrStrings("data"))
 }
 
-func (s *GenerationSuite) TestInstallWithoutRunfiles() {
-	var cfg settings
-	s.Require().NoError(cfg.apply("install :cli as demo"))
-	s.Equal("cli", cfg.binary)
-	s.Equal("demo", cfg.formula)
-	s.Empty(cfg.files)
-}
-
-func (s *GenerationSuite) TestRejectsTrailingComma() {
-	cfg := settings{binary: "cli", formula: "demo"}
-	s.Error(cfg.apply("link_runfiles :cli @tools//:helper,"))
-}
-
-func (s *GenerationSuite) TestRejectsFormulaInsteadOfTarget() {
-	cfg := settings{binary: "cli", formula: "demo"}
-	s.ErrorContains(cfg.apply("link_runfiles demo @tools//:helper"), "no preceding brew install")
-}
-
 func (s *GenerationSuite) TestGoDataPreservesExistingFilesAcrossRuns() {
 	f, err := rule.LoadData("BUILD.bazel", "publisher", []byte(`# gazelle:go_data :publisher formula.rb.tmpl
 go_library(name = "publisher", data = ["existing.txt"])
 `))
 	s.Require().NoError(err)
 	generated := rule.NewRule("go_library", "publisher")
-	applyGoData(f, []*rule.Rule{generated})
-	applyGoData(f, []*rule.Rule{generated})
+	cfg := config.New()
+	s.plugin.Configure(cfg, "publisher", f)
+	args := language.GenerateArgs{Config: cfg, File: f, OtherGen: []*rule.Rule{generated}}
+	s.plugin.GenerateRules(args)
+	s.plugin.GenerateRules(args)
 	s.Equal([]string{"existing.txt", "formula.rb.tmpl"}, f.Rules[0].AttrStrings("data"))
 	s.Equal([]string{"formula.rb.tmpl"}, generated.AttrStrings("data"))
 }

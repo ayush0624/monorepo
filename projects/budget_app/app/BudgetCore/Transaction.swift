@@ -1,20 +1,20 @@
 import Foundation
 
-enum TransactionType: String, Codable {
+public enum TransactionType: String, Codable {
     case expense
     case income
 }
 
-struct Transaction: Identifiable, Codable {
-    let id: UUID
-    var title: String
-    var amount: Double
-    var date: Date
-    var category: String
-    var subcategory: String?
-    var type: TransactionType
-    
-    init(
+public struct Transaction: Identifiable, Codable {
+    public let id: UUID
+    public var title: String
+    public var amount: Double
+    public var date: Date
+    public var category: String
+    public var subcategory: String?
+    public var type: TransactionType
+
+    public init(
         id: UUID = UUID(),
         title: String,
         amount: Double,
@@ -31,4 +31,4 @@ struct Transaction: Identifiable, Codable {
         self.subcategory = subcategory
         self.type = type
     }
-} 
+}

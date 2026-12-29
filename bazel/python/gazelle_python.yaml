@@ -76,4 +76,4 @@ manifest:
     uvicorn: uvicorn
   pip_repository:
     name: pypi
-integrity: 0898fa2955d4a1371398d3a0cdf4d577cfc57afac2c2e5e7d518836a51e7f6b9
+integrity: 142bf311c69debbccf54e1b34419392f83d0ccd5c10a13dd3f78ff220c5133a4

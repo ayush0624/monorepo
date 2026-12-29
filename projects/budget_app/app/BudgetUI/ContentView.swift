@@ -1,3 +1,4 @@
+import BudgetCore
 import SwiftUI
 
 struct ContentView: View {
@@ -5,13 +6,13 @@ struct ContentView: View {
     @StateObject private var dataStore: DataStore = DataStore()
     @State private var showErrorAlert = false
     @State private var showSuccessAlert = false
-    
+
     enum Tab {
         case transactions
         case categories
         case reports
     }
-    
+
     var body: some View {
         NavigationSplitView {
             // Sidebar
