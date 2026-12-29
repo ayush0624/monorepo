@@ -25,13 +25,14 @@ func (s *APKSuite) load(content string) *rule.File {
 }
 
 func (s *APKSuite) TestGeneratesPackage() {
-	file := s.load("# gazelle:android_apk receiver Manifest.xml MainActivity.java Playback.java\n")
+	file := s.load("# gazelle:android_apk receiver com.example.tv Manifest.xml MainActivity.java Playback.java\n")
 	result := s.plugin.GenerateRules(language.GenerateArgs{File: file})
 	s.Require().Len(result.Gen, 1)
 	s.Len(result.Imports, 1)
 	target := result.Gen[0]
 	s.Equal("android_apk", target.Kind())
 	s.Equal("receiver", target.Name())
+	s.Equal("com.example.tv", target.AttrString("custom_package"))
 	s.Equal("Manifest.xml", target.AttrString("manifest"))
 	s.Equal([]string{"MainActivity.java", "Playback.java"}, target.AttrStrings("srcs"))
 	s.Equal([]string{"//visibility:public"}, target.AttrStrings("visibility"))
@@ -46,11 +47,21 @@ filegroup(name="assets")`)
 }
 
 func (s *APKSuite) TestRequiresSource() {
-	file := s.load("# gazelle:android_apk receiver Manifest.xml\n")
-	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "NAME MANIFEST SOURCE")
+	file := s.load("# gazelle:android_apk receiver com.example.tv Manifest.xml\n")
+	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "NAME CUSTOM_PACKAGE MANIFEST SOURCE")
+}
+
+func (s *APKSuite) TestRequiresPackageEvenWithMultipleSources() {
+	file := s.load("# gazelle:android_apk receiver Manifest.xml MainActivity.java Playback.java\n")
+	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "XML manifest")
+}
+
+func (s *APKSuite) TestRejectsInvalidPackage() {
+	file := s.load("# gazelle:android_apk receiver com..example Manifest.xml MainActivity.java\n")
+	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "invalid Android package")
 }
 
 func (s *APKSuite) TestRejectsDuplicateTargets() {
-	file := s.load("# gazelle:android_apk receiver Manifest.xml First.java\n# gazelle:android_apk receiver Manifest.xml Second.java\n")
+	file := s.load("# gazelle:android_apk receiver com.example.tv Manifest.xml First.java\n# gazelle:android_apk receiver com.example.tv Manifest.xml Second.java\n")
 	s.ErrorContains(generateAPKs(file, &language.GenerateResult{}), "duplicate")
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -14,6 +15,8 @@ import (
 )
 
 const apkKind = "android_apk"
+
+var packageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
 
 type wrapper struct{ language.Language }
 
@@ -36,7 +39,7 @@ func (w *wrapper) Kinds() map[string]rule.KindInfo {
 	kinds := map[string]rule.KindInfo{
 		apkKind: {
 			NonEmptyAttrs:  map[string]bool{"manifest": true, "srcs": true},
-			MergeableAttrs: map[string]bool{"manifest": true, "srcs": true, "visibility": true},
+			MergeableAttrs: map[string]bool{"custom_package": true, "manifest": true, "srcs": true, "visibility": true},
 		},
 	}
 	maps.Copy(kinds, w.Language.Kinds())
@@ -60,22 +63,29 @@ func generateAPKs(file *rule.File, result *language.GenerateResult) error {
 			continue
 		}
 		fields := strings.Fields(d.Value)
-		if len(fields) < 3 || strings.ContainsAny(fields[0], "/:") {
-			return fmt.Errorf("expected NAME MANIFEST SOURCE ..., got %q", d.Value)
+		if len(fields) < 4 || strings.ContainsAny(fields[0], "/:") {
+			return fmt.Errorf("expected NAME CUSTOM_PACKAGE MANIFEST SOURCE ..., got %q", d.Value)
 		}
-		name := fields[0]
+		name, pkg := fields[0], fields[1]
+		if !packageName.MatchString(pkg) {
+			return fmt.Errorf("invalid Android package %q", pkg)
+		}
+		if !strings.HasSuffix(fields[2], ".xml") {
+			return fmt.Errorf("expected XML manifest, got %q", fields[2])
+		}
 		if declared[name] {
 			return fmt.Errorf("duplicate target %q", name)
 		}
-		for _, input := range fields[1:] {
+		for _, input := range fields[2:] {
 			if _, err := label.Parse(input); err != nil {
 				return err
 			}
 		}
 		declared[name] = true
 		target := rule.NewRule(apkKind, name)
-		target.SetAttr("manifest", fields[1])
-		target.SetAttr("srcs", fields[2:])
+		target.SetAttr("custom_package", pkg)
+		target.SetAttr("manifest", fields[2])
+		target.SetAttr("srcs", fields[3:])
 		target.SetAttr("visibility", []string{"//visibility:public"})
 		result.Gen = append(result.Gen, target)
 		result.Imports = append(result.Imports, nil)

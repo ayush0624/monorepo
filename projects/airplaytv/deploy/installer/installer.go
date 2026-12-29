@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -17,10 +18,11 @@ import (
 
 type Installer struct {
 	adb, apk, component string
+	signing             DebugSigning
 }
 
-func New(adb, apk, component string) *Installer {
-	return &Installer{adb: adb, apk: apk, component: component}
+func New(adb, apk, component string, signing DebugSigning) *Installer {
+	return &Installer{adb: adb, apk: apk, component: component, signing: signing}
 }
 
 func (i *Installer) Cobra() *cobra.Command {
@@ -87,8 +89,17 @@ func (i *Installer) install(ctx context.Context, log io.Writer, serial string) e
 	if err := checkCompatibility(api, deviceABIs, abis); err != nil {
 		return err
 	}
-	fmt.Fprintf(log, "Installing %s on %s (API %d, %s)\n", filepath.Base(i.apk), serial, api, deviceABIs)
-	installed, err := i.run(ctx, 3*time.Minute, "-s", serial, "install", "-r", i.apk)
+	dir, err := os.MkdirTemp("", "deploy-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	apk, err := i.signing.prepare(ctx, i.apk, dir)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(log, "Installing %s on %s (API %d, %s)\n", filepath.Base(apk), serial, api, deviceABIs)
+	installed, err := i.run(ctx, 3*time.Minute, "-s", serial, "install", "-r", apk)
 	if err != nil {
 		return err
 	}

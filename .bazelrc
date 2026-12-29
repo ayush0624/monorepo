@@ -46,3 +46,9 @@ build:applecross --action_env=PATH=external/rules_applecross++apple_cross_toolch
 
 # Enable rules_itest version files only for watched devservers.
 common:dev --@rules_itest//:enable_per_service_reload
+
+# Use the rules_java toolchains even on hosts without a system JDK.
+build --java_runtime_version=remotejdk_17
+build --tool_java_runtime_version=remotejdk_17
+build --java_language_version=17
+build --tool_java_language_version=17

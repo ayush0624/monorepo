@@ -5,6 +5,7 @@ go_library(
     srcs = [
         "apk.go",
         "installer.go",
+        "signing.go",
     ],
     importpath = "github.com/ayush0624/monorepo/projects/airplaytv/deploy/installer",
     visibility = ["//visibility:public"],

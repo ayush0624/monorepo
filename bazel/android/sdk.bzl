@@ -1,19 +1,13 @@
-"""Pinned Android host tools, fetched only on supported build hosts."""
-
-_JDK = {
-    "aarch64_mac": "2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109",
-    "x64_mac": "63a1469b52a8063a9f70e539f815093f3a33ef71e6f901b5f43545dbe4e72858",
-    "x64_linux": "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4",
-}
+"""Pin SDK inputs and let rules_android generate the SDK targets and toolchains."""
 
 def _sdk(ctx):
     mac = ctx.os.name == "mac os x"
-    arch = {"arm64": "aarch64", "x86_64": "x64", "amd64": "x64"}.get(ctx.os.arch, ctx.os.arch)
-    host = arch + "_" + ("mac" if mac else ctx.os.name)
-    ctx.file("host.bzl", "SUPPORTED = %s\n" % (host in _JDK))
-    ctx.file("BUILD.bazel", 'exports_files(["tools", "tools/sdk/platform-tools/adb"])\n')
-    if host not in _JDK:
-        # Google ships x86-64 Linux build tools. Keep portable tests available on ARM CI.
+    supported = mac or (ctx.os.name == "linux" and ctx.os.arch in ("x86_64", "amd64"))
+    ctx.file("host.bzl", "SUPPORTED = %s\n" % supported)
+    if not supported:
+        # Google ships only x86-64 Linux tools. Allow portable tests on ARM CI.
+        empty = ctx.read(Label("@rules_android//rules/android_sdk_repository:empty.template.bzl"))
+        ctx.file("BUILD.bazel", empty + '\nexports_files(["platform-tools/adb", "apksigner"])\n')
         return
     for path, archive, prefix, checksum in [
         (
@@ -39,15 +33,21 @@ def _sdk(ctx):
     ]:
         ctx.download_and_extract(
             url = "https://dl.google.com/android/repository/" + archive,
-            output = "tools/sdk/" + path,
+            output = path,
             stripPrefix = prefix,
             sha256 = checksum,
         )
-    ctx.download_and_extract(
-        url = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_" + host + "_hotspot_17.0.21.1_2.tar.gz",
-        sha256 = _JDK[host],
-        stripPrefix = "jdk-17.0.21.1+2" + ("/Contents/Home" if mac else ""),
-        output = "tools/jdk",
+    ctx.template(
+        "BUILD.bazel",
+        Label("@rules_android//rules/android_sdk_repository:template.bzl"),
+        substitutions = {
+            "__repository_name__": ctx.name,
+            "__build_tools_version__": "35.0.0",
+            "__build_tools_directory__": "35.0.0",
+            "__api_levels__": '"36"',
+            "__default_api_level__": "36",
+            "__system_image_dirs__": "",
+        },
     )
 
 android_sdk = repository_rule(implementation = _sdk)

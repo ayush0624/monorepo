@@ -21,7 +21,7 @@ func TestInstaller(t *testing.T) {
 }
 
 func (s *InstallerSuite) SetupTest() {
-	s.command = New("adb", s.apk("lib/arm64-v8a/test.so"), "example/.Main").Cobra()
+	s.command = New("adb", s.apk("lib/arm64-v8a/test.so"), "example/.Main", DebugSigning{}).Cobra()
 	s.command.SetErr(io.Discard)
 }
 
@@ -76,4 +76,13 @@ func (s *InstallerSuite) TestJavaOnlyAPKDoesNotRequireNativeLibraries() {
 	s.Require().NoError(err)
 	s.Empty(abis)
 	s.NoError(checkCompatibility(25, "armeabi-v7a", abis))
+}
+
+func (s *InstallerSuite) TestFreshInstallKeepsBazelSignature() {
+	dir := s.T().TempDir()
+	apk := s.apk("AndroidManifest.xml", "classes.dex")
+	signing := DebugSigning{Key: filepath.Join(dir, "absent.p12")}
+	got, err := signing.prepare(s.T().Context(), apk, dir)
+	s.Require().NoError(err)
+	s.Equal(apk, got)
 }
