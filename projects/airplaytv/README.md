@@ -1,9 +1,11 @@
 # AirPlayTV
 
-Build 0.4 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.1 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
+The app tries TCP ports 7000 through 7009 and advertises the bound port over
+Bonjour. No port configuration is needed on the sender.
 
 ## Deploy from macOS or x86-64 Linux
 

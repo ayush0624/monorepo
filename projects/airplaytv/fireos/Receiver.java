@@ -15,6 +15,7 @@ import io.github.jqssun.airplay.bridge.NativeBridge;
 
 import java.io.File;
 import java.security.SecureRandom;
+import java.util.function.IntUnaryOperator;
 
 /** Owns one foreground receiver session, bound to the lifetime of its surface. */
 final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
@@ -90,6 +91,16 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         }
     }
 
+    // Other Fire TV services can own 7000. Bind directly to avoid a race between
+    // probing and starting. A zero request would just select 7000 again in JNI.
+    static int listen(IntUnaryOperator bind) {
+        for (int port = 7000; port <= 7009; port++) {
+            int bound = bind.applyAsInt(port);
+            if (bound > 0) return bound;
+        }
+        return -1;
+    }
+
     void start() {
         if (closed || started) return;
         try {
@@ -116,12 +127,13 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
             bridge.nativeSetFeature(handle, AUDIO_FEATURE, true);
             bridge.nativeSetPlist(handle, "maxFPS", FPS);
             bridge.nativeSetDisplaySize(handle, 1920, 1080, FPS);
-            int port = bridge.nativeStart(handle, 7000);
+            int port = listen(candidate -> bridge.nativeStart(handle, candidate));
             if (port <= 0) {
-                fail("Could not listen for AirPlay connections.");
+                fail("Could not listen on ports 7000–7009.");
                 return;
             }
             started = true;
+            Log.i(TAG, "Advertising AirPlay on TCP port " + port);
             discovery.start(bridge.nativeGetServerName(handle), bridge.nativeGetRaopServiceName(handle),
                     port, bridge.nativeGetAirplayTxtRecords(handle), bridge.nativeGetRaopTxtRecords(handle));
         } catch (LinkageError | RuntimeException error) {
