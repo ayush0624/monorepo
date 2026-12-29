@@ -4,7 +4,7 @@ package gazelle
 import (
 	"log"
 
-	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/internal/directives"
+	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/directives"
 	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/language"
 	"github.com/bazelbuild/bazel-gazelle/rule"

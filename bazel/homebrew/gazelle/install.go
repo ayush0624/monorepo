@@ -5,7 +5,7 @@ import (
 	"path"
 	"slices"
 
-	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/internal/directives"
+	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/directives"
 	"github.com/bazelbuild/bazel-gazelle/label"
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )

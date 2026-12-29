@@ -9,7 +9,7 @@ go_library(
     importpath = "github.com/ayush0624/monorepo/bazel/homebrew/gazelle",
     visibility = ["//visibility:public"],
     deps = [
-        "//bazel/homebrew/gazelle/internal/directives",
+        "//bazel/homebrew/gazelle/directives",
         "@gazelle//config",
         "@gazelle//label",
         "@gazelle//language",
