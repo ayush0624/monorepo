@@ -1,0 +1,11 @@
+load("//bazel/swift:defs.bzl", "swift_test")
+
+swift_test(
+    name = "ServerTests",
+    srcs = ["ServerTests.swift"],
+    deps = [
+        "//common/swift/Docker",
+        "//common/swift/Postgres",
+        "@build_bazel_rules_swift//swift/runfiles",
+    ],
+)

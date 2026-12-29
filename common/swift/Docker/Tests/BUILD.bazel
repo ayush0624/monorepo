@@ -1,0 +1,7 @@
+load("//bazel/swift:defs.bzl", "swift_test")
+
+swift_test(
+    name = "EngineTests",
+    srcs = ["EngineTests.swift"],
+    deps = ["//common/swift/Docker"],
+)
