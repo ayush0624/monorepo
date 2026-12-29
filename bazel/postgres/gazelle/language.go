@@ -4,11 +4,10 @@ package gazelle
 import (
 	"fmt"
 	"log"
-
-	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
 	"slices"
 	"strings"
 
+	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
 	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/label"
 	"github.com/bazelbuild/bazel-gazelle/language"
@@ -52,8 +51,11 @@ func (*extension) Kinds() map[string]rule.KindInfo {
 			MergeableAttrs: map[string]bool{"models": true, "migrations": true},
 		},
 		devKind: {
-			NonEmptyAttrs:  map[string]bool{"apps": true},
-			MergeableAttrs: map[string]bool{"postgres": true, "apps": true},
+			NonEmptyAttrs: map[string]bool{"apps": true},
+			MergeableAttrs: map[string]bool{
+				"postgres": true, "apps": true,
+				"tags": true, "target_compatible_with": true,
+			},
 		},
 		emptyKind: {},
 	}
@@ -134,12 +136,16 @@ func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateR
 			if len(fields) < 3 || strings.ContainsAny(fields[0], "/:") || hasTarget(result.Gen, fields[0]) {
 				log.Fatalf("//%s: expected gazelle:devserver NAME DATABASE APP [APP...], got %q", args.Rel, directive.Value)
 			}
-			for _, dep := range fields[1:] {
-				if _, err := label.Parse(dep); err != nil {
+			target := rule.NewRule(devKind, fields[0])
+			for i, dep := range fields[1:] {
+				parsed, err := label.Parse(dep)
+				if err != nil {
 					log.Fatalf("//%s: gazelle:devserver: %v", args.Rel, err)
 				}
+				if i > 0 {
+					inheritAppPlatform(target, parsed.Abs("", args.Rel), args)
+				}
 			}
-			target := rule.NewRule(devKind, fields[0])
 			target.SetAttr("postgres", fields[1])
 			target.SetAttr("apps", fields[2:])
 			result.Gen = append(result.Gen, target)
@@ -157,6 +163,20 @@ func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateR
 	}
 	result.Imports = make([]any, len(result.Gen))
 	return result
+}
+
+// Keep Linux CI from resolving the Apple toolchain through a devserver.
+func inheritAppPlatform(server *rule.Rule, app label.Label, args language.GenerateArgs) {
+	if app.Repo != "" || app.Pkg != args.Rel {
+		return
+	}
+	for _, target := range args.OtherGen {
+		if target.Kind() == "macos_application" && target.Name() == app.Name {
+			server.SetAttr("tags", target.AttrStrings("tags"))
+			server.SetAttr("target_compatible_with", target.AttrStrings("target_compatible_with"))
+			return
+		}
+	}
 }
 
 func needsPlaceholder(args language.GenerateArgs, name string) bool {

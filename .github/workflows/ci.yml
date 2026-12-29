@@ -6,10 +6,10 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
-      build_budget_app:
-        description: Cross-compile BudgetApp on the self-hosted Linux runner (master only)
-        type: boolean
-        default: false
+      macos_app_target:
+        description: Optional macOS app label to cross-compile on the self-hosted runner (master only)
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -67,8 +67,8 @@ jobs:
           bazel test "${flags[@]}" //...
 
   applecross:
-    name: Cross-compile BudgetApp
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.build_budget_app
+    name: Cross-compile macOS app
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.macos_app_target != ''
     runs-on: [self-hosted, linux, apple-hardware]
     timeout-minutes: 60
     steps:
@@ -77,6 +77,10 @@ jobs:
           persist-credentials: false
 
       - name: Build the macOS app with the runner's private SDK
+        env:
+          APP_TARGET: ${{ inputs.macos_app_target }}
+        shell: bash
         run: |
+          [[ "$APP_TARGET" =~ ^//projects/[a-zA-Z0-9_/-]+:[a-zA-Z0-9_-]+$ ]]
           test -r /opt/apple-sdks/apple-sdks-27.2.tar.gz
-          bazel build --config=applecross --config=no-buildbuddy --distdir=/opt/apple-sdks //projects/budget_app:BudgetApp
+          bazel build --config=applecross --config=no-buildbuddy --distdir=/opt/apple-sdks "$APP_TARGET"

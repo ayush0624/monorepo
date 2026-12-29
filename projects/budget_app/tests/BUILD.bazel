@@ -1,7 +1,0 @@
-load("//bazel/swift:defs.bzl", "swift_test")
-
-swift_test(
-    name = "DataStoreTests",
-    srcs = ["DataStoreTests.swift"],
-    deps = ["//projects/budget_app/app/BudgetCore"],
-)

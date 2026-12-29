@@ -16,9 +16,9 @@ uses these conventions.
   deployment version. Place one Swift `@main` entry point under
   `app/<module>/`. Gazelle generates the project's `macos_application`.
 
-On macOS use the selected Xcode and run
-`bazel build //projects/budget_app:BudgetApp`. Ordinary builds and tests
-do not fetch the cross-compilation SDK. Use `ibazel run //projects/budget_app:BudgetApp`
+For an example app at `//projects/example:ExampleApp`, select Xcode and run
+`bazel build //projects/example:ExampleApp`. Ordinary builds and tests
+do not fetch the cross-compilation SDK. Use `ibazel run //projects/example:ExampleApp`
 to rebuild and relaunch on source changes. On Linux, `bazel test --config=ci //...`
 filters out targets tagged `macos-bundle` before Apple toolchain resolution.
 
@@ -68,7 +68,7 @@ builder can write to /opt/apple-sdks.
 bazel run --config=no-buildbuddy @rules_applecross//tools:package_sdks -- \
   /path/to/Xcode_27.2.xip /opt/apple-sdks/apple-sdks-27.2.tar.gz
 bazel build --config=applecross --config=no-buildbuddy --distdir=/opt/apple-sdks \
-  //projects/budget_app:BudgetApp
+  //projects/example:ExampleApp
 ```
 
 Bazel checks the archive against the upstream SHA-256. The .invalid URL

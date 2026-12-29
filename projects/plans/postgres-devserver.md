@@ -1,6 +1,6 @@
 # Shared Postgres development and testing
 
-**Status** — Proposed. The targets, commands and APIs below describe the intended interface.
+**Status** — Historical proposal. Budget has been removed. Its commands and adoption plan are retained here for reference.
 
 ## Decision
 
