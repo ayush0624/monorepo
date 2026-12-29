@@ -17,6 +17,7 @@ import android.widget.TextView;
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, Receiver.Listener {
     private FrameLayout root, overlay;
     private SurfaceView video;
+    private PictureControls picture;
     private TextView heading, detail;
     private Receiver receiver;
     private boolean visible, retry, pairing;
@@ -35,6 +36,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         video = new SurfaceView(this);
         video.getHolder().addCallback(this);
         root.addView(video);
+        picture = new PictureControls(root, video, getPreferences(MODE_PRIVATE));
 
         overlay = new FrameLayout(this);
         overlay.addView(new Backdrop(this));
@@ -83,10 +85,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         retry = false;
         show(name, "Starting AirPlay…");
         receiver = new Receiver(this, video.getHolder().getSurface(), this);
+        receiver.setFastPolling(picture.fast());
         receiver.start();
     }
 
     private void stopReceiver() {
+        picture.cancel(receiver);
         clearPin();
         if (receiver != null) receiver.close();
         receiver = null;
@@ -100,6 +104,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void show(String title, String instruction) {
+        picture.cancel(receiver);
         overlay.removeCallbacks(videoTimeout);
         heading.setTextSize(pairing ? 78 : 48);
         heading.setLetterSpacing(pairing ? 0.12f : -0.025f);
@@ -132,9 +137,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             show(name, "Connecting…");
             overlay.postDelayed(videoTimeout, 10_000);
         }
-        float scale = Math.min(root.getWidth() / (float) width, root.getHeight() / (float) height);
-        video.setLayoutParams(new FrameLayout.LayoutParams(Math.round(width * scale),
-                Math.round(height * scale), Gravity.CENTER));
+        picture.size(width, height);
     }
 
     @Override public void failed(String reason) {
@@ -148,6 +151,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             startReceiver();
             return true;
         }
+        if (receiver != null && overlay.getVisibility() == View.GONE
+                && picture.handle(key, event, receiver)) return true;
         return super.onKeyDown(key, event);
     }
 }

@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.3 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.4 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -25,6 +25,22 @@ and native library compatibility before installing and launching AirPlayTV.
 Turn off ADB debugging when finished.
 
 ## Test screen mirroring
+
+While mirroring, press **Select** on the Fire TV remote to open picture controls.
+
+- Press **Left** to shrink the image until all four turquoise edges are visible.
+  **Right** enlarges the picture. Keep the largest size that fits, ideally 100%
+  with TV overscan disabled. The adjustment keeps the aspect ratio and does
+  not change the negotiated stream resolution.
+- **Up** previews Fast timing. **Down** restores Standard (the 0.4.3 schedule).
+  Fast checks for decoded output more frequently for the first 16 ms after input.
+  It may use more CPU. Compare identical scrolling for 20 seconds in each mode.
+- **Select** saves both settings on this stick. **Back** cancels the preview.
+  Reconnect and verify the size is retained. Check sound and lip sync in both modes.
+
+MirrorDecoder logs mean and maximum receiver processing time in microseconds
+from input handling through surface submission, matched by frame timestamp.
+These measurements exclude capture, networking and the TV display pipeline.
 
 1. Leave AirPlayTV open. Wait for the receiver name and Screen Mirroring
    instructions to appear over the mountain landscape.

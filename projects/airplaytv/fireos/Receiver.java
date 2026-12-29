@@ -211,6 +211,10 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         post(() -> listener.size((int) width, (int) height));
     }
 
+    void setFastPolling(boolean fast) {
+        decoder.setFastPolling(fast);
+    }
+
     @Override public void onVideoData(byte[] data, long ntpTimeNs, boolean hevc) {
         if (!hevc) decoder.feed(data, ntpTimeNs);
     }

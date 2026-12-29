@@ -30,6 +30,23 @@ final class MirrorDecoder implements AutoCloseable {
     private boolean closed;
     private int generation;
     private long started, received, decoded, presented, lastInput;
+    private boolean fastPolling;
+    private final long[] inputPts = new long[64];
+    private final long[] inputTimes = new long[64];
+    private long samples, totalNs, maxNs;
+
+    synchronized void setFastPolling(boolean enabled) {
+        if (fastPolling == enabled) return;
+        if (samples > 0) logStats();
+        fastPolling = enabled;
+    }
+
+    // Check more often in the first half of a 60 Hz interval, then back off
+    // while the sender is idle. Standard keeps the original 4 ms schedule.
+    static int pollDelay(boolean fast, long ageMs) {
+        if (!fast || ageMs >= 16) return 4;
+        return ageMs < 8 ? 1 : 2;
+    }
 
     MirrorDecoder(Surface surface, Listener listener) {
         this.surface = surface;
@@ -70,6 +87,9 @@ final class MirrorDecoder implements AutoCloseable {
                 start();
             }
             received++;
+            int slot = (int) (received % inputPts.length);
+            inputPts[slot] = ntpTimeNs / 1000L;
+            inputTimes[slot] = System.nanoTime();
             // Drain even when the decoder is full. Waiting only for an input
             // callback can leave all buffers held by the output side on Fire OS 6.
             long deadline = SystemClock.uptimeMillis() + (decoded == 0 ? 1000 : 500);
@@ -88,13 +108,13 @@ final class MirrorDecoder implements AutoCloseable {
             // Keep the in-band SPS, PPS and picture together as supplied by UxPlay.
             input.clear();
             input.put(data);
-            codec.queueInputBuffer(index, 0, data.length, ntpTimeNs / 1000L, 0);
+            codec.queueInputBuffer(index, 0, data.length, inputPts[slot], 0);
             if (received == 1) Log.i(TAG, "Queued initial AVC packet, bytes=" + data.length);
             drain();
             // A static desktop can stop sending before the final output is ready.
             lastInput = SystemClock.uptimeMillis();
             output.removeCallbacks(drainTail);
-            if (decoded < received) output.postDelayed(drainTail, 4);
+            if (decoded < received) output.postDelayed(drainTail, pollDelay(fastPolling, 0));
         } catch (IOException | RuntimeException error) {
             fail(error);
         }
@@ -129,8 +149,9 @@ final class MirrorDecoder implements AutoCloseable {
             drain();
             // Bound polling after the sender goes idle. No callbacks into this
             // monitor from MediaCodec, which holds a listener lock on Android 7.
-            if (decoded < received && SystemClock.uptimeMillis() - lastInput < 150) {
-                output.postDelayed(drainTail, 4);
+            long age = SystemClock.uptimeMillis() - lastInput;
+            if (decoded < received && age < 150) {
+                output.postDelayed(drainTail, pollDelay(fastPolling, age));
             }
         } catch (RuntimeException error) {
             fail(error);
@@ -139,6 +160,7 @@ final class MirrorDecoder implements AutoCloseable {
 
     private void drain() {
         int newest = -1;
+        long pts = 0;
         while (true) {
             int index = codec.dequeueOutputBuffer(info, 0);
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -150,11 +172,13 @@ final class MirrorDecoder implements AutoCloseable {
                 // stale pictures when a newer decoded one is already available.
                 if (newest >= 0) codec.releaseOutputBuffer(newest, false);
                 newest = index;
+                pts = info.presentationTimeUs;
                 decoded++;
             }
         }
         if (newest < 0) return;
         codec.releaseOutputBuffer(newest, System.nanoTime());
+        recordDelay(pts);
         if (++presented == 1) {
             Log.i(TAG, "First decoded frame sent to surface");
             listener.firstFrame();
@@ -162,10 +186,27 @@ final class MirrorDecoder implements AutoCloseable {
         if (presented == 60 || presented % 300 == 0) logStats();
     }
 
+    // Use the sender timestamp only as a correlation ID. Measure both ends
+    // on the TV clock to avoid including any sender clock offset.
+    private void recordDelay(long pts) {
+        for (long i = received; i > 0 && i > received - inputPts.length; i--) {
+            int slot = (int) (i % inputPts.length);
+            if (inputPts[slot] != pts) continue;
+            long ns = System.nanoTime() - inputTimes[slot];
+            totalNs += ns;
+            maxNs = Math.max(maxNs, ns);
+            samples++;
+            return;
+        }
+    }
+
     private void logStats() {
         long elapsed = SystemClock.elapsedRealtime() - started;
         Log.i(TAG, "elapsedMs=" + elapsed + " received=" + received + " decoded=" + decoded
-                + " sentToSurface=" + presented + " skipped=" + (decoded - presented));
+                + " sentToSurface=" + presented + " skipped=" + (decoded - presented)
+                + " fast=" + fastPolling + " samples=" + samples
+                + " meanUs=" + totalNs / Math.max(1, samples) / 1000 + " maxUs=" + maxNs / 1000);
+        samples = totalNs = maxNs = 0;
     }
 
     private void fail(Exception error) {
