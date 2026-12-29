@@ -1,0 +1,20 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+package(default_testonly = True)
+
+py_library(
+    name = "testing",
+    srcs = [
+        "db.py",
+        "loader.py",
+        "runtime.py",
+    ],
+    data = ["//bazel/postgres/image:tarball"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//common/python/docker",
+        "//common/python/runfiles",
+        "@pypi//docker",
+        "@pypi//psycopg2_binary",
+    ],
+)

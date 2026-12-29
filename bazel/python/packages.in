@@ -1,5 +1,6 @@
 alembic
 bcrypt
+docker
 email-validator
 fastapi
 greenlet

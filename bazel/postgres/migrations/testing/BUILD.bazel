@@ -1,0 +1,18 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+package(default_testonly = True)
+
+py_library(
+    name = "testing",
+    srcs = [
+        "add_note.py",
+        "create_records.py",
+        "revisions.py",
+    ],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//common/python/runfiles",
+        "@pypi//alembic",
+        "@pypi//sqlalchemy",
+    ],
+)

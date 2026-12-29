@@ -1,0 +1,7 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_runfiles",
+    srcs = ["test_runfiles.py"],
+    deps = ["//common/python/runfiles"],
+)

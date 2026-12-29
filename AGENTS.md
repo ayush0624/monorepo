@@ -40,6 +40,7 @@ Put reusable libraries in `common/<language>/<package>/`. Keep build rules and b
 
 ## Python
 
+- Use Bazel namespace packages. Put library code in named Python modules and import those modules directly. Do not add `__init__.py` files or use them to re-export APIs.
 - Put production modules at the library root, reusable test support in `testing/`, and `test_*.py` suites in `tests/`. Give each directory a Bazel package. Mark test support test-only. Production must never depend on test support. Do not import other test suites.
 - Follow workspace import paths. Use `__main__.py` for apps. Add direct package names and extras to `bazel/python/packages.in` and follow `bazel/AGENTS.md` to refresh the lockfile and Gazelle manifest. Include all three files. Refresh the virtual environment with `bazel run //:sync_venv`.
 - Write standard-library `unittest` suites with TestCase assertions and `subTest`. Gazelle generates `pytest_test` targets. Use pytest only as the runner. Avoid pytest fixtures, markers, assertion helpers, and runner entry points.

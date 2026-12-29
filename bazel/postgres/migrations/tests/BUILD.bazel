@@ -1,0 +1,14 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_controller",
+    srcs = ["test_controller.py"],
+    deps = [
+        "//bazel/postgres/migrations",
+        "//bazel/postgres/migrations/testing",
+        "//common/python/postgres/testing",
+        "@pypi//alembic",
+        "@pypi//psycopg2_binary",
+        "@pypi//sqlalchemy",
+    ],
+)
