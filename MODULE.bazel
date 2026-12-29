@@ -124,3 +124,6 @@ swift_deps.from_package(
     swift = "//bazel/swift:Package.swift",
 )
 use_repo(swift_deps, "swift_deps_info", "swift_package", "swiftpkg_async_http_client", "swiftpkg_postgres_nio")
+
+android_sdk = use_repo_rule("//bazel/android:sdk.bzl", "android_sdk")
+android_sdk(name = "android_host_sdk")

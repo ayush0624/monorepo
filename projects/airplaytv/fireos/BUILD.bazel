@@ -1,0 +1,10 @@
+load("//bazel/android:defs.bzl", "android_apk")
+
+# gazelle:android_apk receiver AndroidManifest.xml MainActivity.java
+
+android_apk(
+    name = "receiver",
+    srcs = ["MainActivity.java"],
+    manifest = "AndroidManifest.xml",
+    visibility = ["//visibility:public"],
+)
