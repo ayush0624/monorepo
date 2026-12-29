@@ -15,7 +15,9 @@ def main(command: str, manifest: str) -> None:
     parser = argparse.ArgumentParser(description=f"Postgres database {command}")
     if command == "generate":
         parser.add_argument("-m", "--message", required=True)
-    elif command not in ("check", "upgrade"):
+    elif command == "check":
+        parser.add_argument("schema")
+    elif command != "upgrade":
         parser.error(f"Unknown migration command: {command}")
     args = parser.parse_args()
 
@@ -30,7 +32,9 @@ def main(command: str, manifest: str) -> None:
 
     metadata = import_module(database["models"]).Base.metadata
     if command == "check":
-        SchemaManager.local(metadata, revisions).check()
+        SchemaManager.local(metadata, revisions).check(
+            schema=runfiles.path(args.schema)
+        )
         return
 
     output = SchemaManager.output_directory(

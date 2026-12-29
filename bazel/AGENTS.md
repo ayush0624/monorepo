@@ -24,6 +24,10 @@ Add `# gazelle:postgres_database NAME MODELS MIGRATIONS` below the loads in the 
 
 For the first revision, create `app/db/migrations/BUILD.bazel` with `# gazelle:python_generation_mode package` and run `bazel run //:autofix`. Run `bazel run //app/db:database.generate -- -m "Initial schema"` and review the revision. Run autofix again to replace the empty placeholder with the migrations library, then run `bazel test //app/db:database.check`.
 
+Build `//app/db:database.schema` to compile `Base.metadata` into `database.schema.sql` without running Docker. The SQL contains model-defined objects only. Keep coverage for data migrations and migration-only objects in migration tests. The `database.check` target checks both the SQL and the committed revisions against the models on separate disposable databases.
+
+Add `# gazelle:data :test_crud //app/db:database.schema` below the loads in a test package and run autofix. Gazelle adds the file to the ordinary test target’s `data` list and preserves existing entries.
+
 ## Python
 
 All Python dependencies are managed through `bazel/python/packages.in`. After modifying this file, run:
