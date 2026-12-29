@@ -4,7 +4,8 @@ package gazelle
 import (
 	"log"
 
-	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/internal/directives"
+	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
+	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/directives"
 	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/language"
 	"github.com/bazelbuild/bazel-gazelle/rule"
@@ -12,9 +13,9 @@ import (
 
 type extension struct{ language.BaseLang }
 
-func NewLanguage() language.Language         { return &extension{} }
+func NewLanguage() language.Language         { return data.Wrap(&extension{}) }
 func (*extension) Name() string              { return "homebrew" }
-func (*extension) KnownDirectives() []string { return []string{"brew", "go_data"} }
+func (*extension) KnownDirectives() []string { return []string{"brew"} }
 
 func (*extension) Loads() []rule.LoadInfo {
 	return []rule.LoadInfo{{Name: "//bazel/homebrew:defs.bzl", Symbols: []string{"brew_install"}}}
@@ -42,12 +43,6 @@ func (e *extension) Configure(c *config.Config, rel string, f *rule.File) {
 
 func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateResult {
 	settings := args.Config.Exts[e.Name()].(directives.Settings)
-	// Gazelle preserves existing Go data on merge. Update both copies.
-	if args.File != nil {
-		addGoData(settings.GoData, args.File.Rules)
-	}
-	addGoData(settings.GoData, args.OtherGen)
-
 	install, err := installer(settings, args.OtherGen)
 	if err != nil {
 		log.Fatalf("//%s: %v", args.Rel, err)

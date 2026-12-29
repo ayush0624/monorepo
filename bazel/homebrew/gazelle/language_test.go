@@ -47,20 +47,19 @@ func (s *GenerationSuite) TestChildTestInheritsOnlyRunfiles() {
 	result := s.plugin.GenerateRules(language.GenerateArgs{Config: child, OtherGen: []*rule.Rule{test}})
 	s.Empty(result.Gen)
 	s.Equal("go_test", test.Kind())
-	s.Equal([]string{"testdata", "@tools//:helper", "@tools//:second"}, test.AttrStrings("data"))
+	s.ElementsMatch([]string{"testdata", "@tools//:helper", "@tools//:second"}, test.AttrStrings("data"))
 }
 
-func (s *GenerationSuite) TestGoDataPreservesExistingFilesAcrossRuns() {
-	f, err := rule.LoadData("BUILD.bazel", "publisher", []byte(`# gazelle:go_data :publisher formula.rb.tmpl
-go_library(name = "publisher", data = ["existing.txt"])
+func (s *GenerationSuite) TestExplicitDataAndLinkedRunfilesAreMerged() {
+	s.ElementsMatch([]string{"brew", "data"}, s.plugin.KnownDirectives())
+	file, err := rule.LoadData("BUILD.bazel", "cli", []byte(`# gazelle:brew install :cli as demo
+# gazelle:brew link_runfiles :cli @tools//:helper, @tools//:second
+# gazelle:data :cli config.json @tools//:helper
 `))
 	s.Require().NoError(err)
-	generated := rule.NewRule("go_library", "publisher")
 	cfg := config.New()
-	s.plugin.Configure(cfg, "publisher", f)
-	args := language.GenerateArgs{Config: cfg, File: f, OtherGen: []*rule.Rule{generated}}
-	s.plugin.GenerateRules(args)
-	s.plugin.GenerateRules(args)
-	s.Equal([]string{"existing.txt", "formula.rb.tmpl"}, f.Rules[0].AttrStrings("data"))
-	s.Equal([]string{"formula.rb.tmpl"}, generated.AttrStrings("data"))
+	s.plugin.Configure(cfg, "cli", file)
+	binary := rule.NewRule("go_binary", "cli")
+	s.plugin.GenerateRules(language.GenerateArgs{Config: cfg, File: file, OtherGen: []*rule.Rule{binary}})
+	s.ElementsMatch([]string{"config.json", "@tools//:helper", "@tools//:second"}, binary.AttrStrings("data"))
 }

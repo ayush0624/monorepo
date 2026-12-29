@@ -117,3 +117,38 @@ func (s *GenerationSuite) TestDuplicateNameIsAnError() {
 	s.Require().NoError(cfg.add("app", "db :models //app/history"))
 	s.ErrorContains(cfg.add("app", "db :other //app/audit"), "duplicate")
 }
+
+func (s *GenerationSuite) TestDataForGeneratedTargets() {
+	args := s.configure("app/tests", `# gazelle:data :test_crud //app/db:database fixture.json
+# gazelle:data :test_crud fixture.json
+# gazelle:data :store_test :input
+# gazelle:data :library template.sql
+`)
+	crud := rule.NewRule("py_test", "test_crud")
+	store := rule.NewRule("go_test", "store_test")
+	ping := rule.NewRule("py_test", "test_ping")
+	library := rule.NewRule("py_library", "library")
+	args.OtherGen = []*rule.Rule{crud, store, ping, library}
+	s.plugin.GenerateRules(args)
+	s.ElementsMatch([]string{"//app/db:database", "fixture.json"}, crud.AttrStrings("data"))
+	s.Equal([]string{":input"}, store.AttrStrings("data"))
+	s.Nil(ping.Attr("data"))
+	s.Equal([]string{"template.sql"}, library.AttrStrings("data"))
+}
+
+func (s *GenerationSuite) TestGoLibraryDataIsLocalToThePackage() {
+	args := s.configure("publisher", `# gazelle:data :publisher formula.rb.tmpl
+# gazelle:data :publisher extra.txt
+go_library(name = "publisher", data = ["existing.txt"])
+`)
+	generated := rule.NewRule("go_library", "publisher")
+	args.OtherGen = []*rule.Rule{generated}
+	s.plugin.GenerateRules(args)
+	s.ElementsMatch([]string{"existing.txt", "formula.rb.tmpl", "extra.txt"}, args.File.Rules[0].AttrStrings("data"))
+	s.ElementsMatch([]string{"formula.rb.tmpl", "extra.txt"}, generated.AttrStrings("data"))
+
+	child := s.configure("publisher/sub", "")
+	child.OtherGen = []*rule.Rule{rule.NewRule("go_library", "publisher")}
+	s.plugin.GenerateRules(child)
+	s.Nil(child.OtherGen[0].Attr("data"))
+}

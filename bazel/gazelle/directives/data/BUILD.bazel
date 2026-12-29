@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "data",
+    srcs = ["data.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/gazelle/directives/data",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@gazelle//language",
+        "@gazelle//rule",
+    ],
+)
+
+go_test(
+    name = "data_test",
+    srcs = ["data_test.go"],
+    embed = [":data"],
+    deps = [
+        "@com_github_stretchr_testify//suite",
+        "@gazelle//rule",
+    ],
+)

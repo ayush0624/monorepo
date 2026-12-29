@@ -34,6 +34,10 @@ Prioritize readability. Use descriptive names and keep public signatures easy to
 
 Use Bazel from the repository root. Run `bazel run //:autofix` before committing, then test and build affected targets. Use `bazel test //...` and `bazel build //...` for full checks on macOS. Without BuildBuddy credentials, add `--config=no-buildbuddy`. Go race detection and Ruff lint checks are enabled by default.
 
+## Package layout
+
+Never use `internal/` directories in this repository. Place each named package directly under its owner, such as `bazel/homebrew/gazelle/directives`. Use Bazel visibility to control access.
+
 ## Shared libraries
 
 Put reusable libraries in `common/<language>/<package>/`. Keep build rules and bootstrap tools in `bazel/` and application-specific helpers under the owning project. Shared libraries should not depend on `projects/`.
@@ -48,11 +52,10 @@ Put reusable libraries in `common/<language>/<package>/`. Keep build rules and b
 
 ## Go
 
-- Use descriptive package names directly under the owning package, such as `common/go/postgres/loader`. Do not introduce `internal/` directories.
 - Prefer small, consumer-defined interfaces for injected dependencies over function fields. Pass implementations through constructors and wire concrete dependencies at the application boundary.
 - Define named struct types at package scope in the package that owns their behavior. Keep related types together, including nested configuration and response types. Do not declare structs inside functions or use anonymous nested structs.
 - Use Cobra. Register commands directly in `main.go`, keeping it limited to dependency wiring, execution, and exit handling. Give subcommands constructor-injected structs, preferably in separate packages. Separate argument validation from operations. Pass explicit argument lists to subprocesses.
-- Declare runtime data with `# gazelle:go_data :TARGET FILE` in the consuming package and run autofix. Resolve templates and other data with `runfiles.Path("monorepo/path/to/file")` from `common/go/runfiles`. Use `runfiles.Binary` for executables. Avoid `//go:embed` and working-directory-relative lookups.
+- Declare runtime data with `# gazelle:data :TARGET FILE` in the consuming package and run autofix. Resolve templates and other data with `runfiles.Path("monorepo/path/to/file")` from `common/go/runfiles`. Use `runfiles.Binary` for executables. Avoid `//go:embed` and working-directory-relative lookups.
 - Keep tests in the package that owns the behavior. Give each package its own tests and avoid duplicating coverage across packages.
 - Test library behavior with individually named tests. Prefer Testify suites with `SetupTest` and mark helpers with `t.Helper()`. No `main_test.go`, table-driven tests, or matrix tests.
 - For dependency changes, import the package, run `go get` for it, then `go mod tidy`, `bazel mod tidy`, and autofix.

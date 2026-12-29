@@ -4,6 +4,8 @@ package gazelle
 import (
 	"fmt"
 	"log"
+
+	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
 	"slices"
 	"strings"
 
@@ -31,7 +33,7 @@ type settings struct {
 	revisions []label.Label
 }
 
-func NewLanguage() language.Language         { return &extension{} }
+func NewLanguage() language.Language         { return data.Wrap(&extension{}) }
 func (*extension) Name() string              { return "postgres" }
 func (*extension) KnownDirectives() []string { return []string{databaseKind} }
 

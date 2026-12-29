@@ -1,4 +1,4 @@
-// Package directives parses Homebrew and Go data directives for a Bazel package.
+// Package directives parses Homebrew directives for a Bazel package.
 package directives
 
 import (
@@ -18,28 +18,16 @@ type Installation struct {
 type Settings struct {
 	Install  *Installation
 	Runfiles []label.Label
-	GoData   map[string][]string // Files by local Go target name.
 }
 
 // Parse inherits only external runfiles, which descendant tests also need.
 func Parse(parent Settings, entries []rule.Directive) (Settings, error) {
 	settings := Settings{Runfiles: slices.Clone(parent.Runfiles)}
 	for _, entry := range entries {
-		fields := strings.Fields(entry.Value)
-		switch entry.Key {
-		case "brew":
-			if err := settings.parseBrew(fields); err != nil {
+		if entry.Key == "brew" {
+			if err := settings.parseBrew(strings.Fields(entry.Value)); err != nil {
 				return Settings{}, err
 			}
-		case "go_data":
-			if len(fields) < 2 || !strings.HasPrefix(fields[0], ":") || fields[0] == ":" {
-				return Settings{}, fmt.Errorf("expected # gazelle:go_data :TARGET FILE ...")
-			}
-			if settings.GoData == nil {
-				settings.GoData = make(map[string][]string)
-			}
-			target := fields[0][1:]
-			settings.GoData[target] = append(settings.GoData[target], fields[1:]...)
 		}
 	}
 	return settings, nil
