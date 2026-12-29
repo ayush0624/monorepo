@@ -1,0 +1,13 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+# gazelle:python_generation_mode package
+
+py_library(
+    name = "migrations",
+    srcs = ["4e8f30ec3492_create_bookshelf.py"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//bazel/python:sqlalchemy",
+        "@pypi//alembic",
+    ],
+)

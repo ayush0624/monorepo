@@ -1,28 +1,17 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-
 from common.python.fastapi.testing.base import FastAPITestCase
-from projects.bookshelf.main.api import app
-from projects.bookshelf.main.db import Base, get_db
+from common.python.postgres.testing.loader import Database
+from projects.bookshelf.main.api import create_app
+from projects.bookshelf.main.db import postgres_engine
 
 
 class BookshelfTestCase(FastAPITestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         super().setUp()
-        # Keep one in-memory database across the request threads of this test.
-        engine = create_engine(
-            "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
-        )
+        database = Database("projects/bookshelf/db/database.schema.sql")
+        self.addCleanup(database.close)
+        engine = postgres_engine(database.url)
         self.addCleanup(engine.dispose)
-        Base.metadata.create_all(engine)
-        sessions = sessionmaker(bind=engine, autoflush=False)
-
-        def test_db():
-            with sessions() as session:
-                yield session
-
-        self.client = self.create_client(app, overrides={get_db: test_db})
+        self.client = self.create_client(create_app(engine))
 
     def create_book(self, name="Original Name", author="Original Author"):
         response = self.client.post("/books/", json={"name": name, "author": author})
