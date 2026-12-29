@@ -1,17 +1,21 @@
 """Assemble an isolated Alembic script directory from declared revision runfiles."""
 
 from collections.abc import Iterable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
-from typing import Protocol
+from typing import Protocol, Self
 
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
+import psycopg2
+import sqlalchemy as sa
 from sqlalchemy import Connection, MetaData, inspect, text
+
+from bazel.postgres.migrations import errors
 
 
 class Environment(Protocol):
@@ -35,13 +39,32 @@ class MigrationController:
         self._connection = connection
         self._metadata = metadata
 
+    @classmethod
+    @contextmanager
+    def connect(cls, url: str, *, metadata: MetaData | None = None) -> Iterator[Self]:
+        """Own the engine and connection for a migration command."""
+        target = cls._database_url(url)
+        try:
+            with ExitStack() as stack:
+                engine = sa.create_engine(target, module=psycopg2, hide_parameters=True)
+                stack.callback(engine.dispose)
+                connection = stack.enter_context(engine.connect())
+                yield cls(connection, metadata=metadata)
+        except sa.exc.SQLAlchemyError as error:
+            # Driver errors may include connection parameters and SQL values.
+            raise errors.MigrationExecutionError(
+                f"Postgres migration failed ({type(error).__name__})"
+            ) from None
+
     def upgrade(self, revisions: Iterable[Path]) -> str:
         """Upgrade on an idle connection, committing only after verifying the head."""
         with self.config(revisions) as config:
             scripts = ScriptDirectory.from_config(config)
             heads = scripts.get_heads()
             if len(heads) != 1:
-                raise ValueError(f"Expected one migration head, found {heads}")
+                raise errors.MigrationHistoryError(
+                    f"Expected one migration head, found {heads}"
+                )
             head = heads[0]
             with self._connection.begin():
                 # Transaction-level advisory locks are scoped to this database.
@@ -57,20 +80,22 @@ class MigrationController:
                         "alembic_version"
                     }
                     if tables:
-                        raise ValueError(
+                        raise errors.MigrationHistoryError(
                             f"Unversioned database contains tables: {sorted(tables)}"
                         )
                 elif len(current) != 1 or current[0] not in {
                     revision.revision for revision in scripts.walk_revisions()
                 }:
-                    raise ValueError(
+                    raise errors.MigrationHistoryError(
                         f"Cannot upgrade database revisions {current} to {head}"
                     )
 
                 command.upgrade(config, head)
                 applied = context.get_current_heads()
                 if applied != (head,):
-                    raise RuntimeError(f"Expected revision {head}, found {applied}")
+                    raise errors.MigrationExecutionError(
+                        f"Expected revision {head}, found {applied}"
+                    )
                 return head
 
     def run(self, context: Environment) -> None:
@@ -101,12 +126,32 @@ class MigrationController:
             yield config
 
     @staticmethod
+    def _database_url(value: str) -> sa.URL:
+        if not value:
+            raise errors.InvalidDatabaseURL(
+                "DATABASE_URL is required to upgrade Postgres"
+            )
+        try:
+            url = sa.make_url(value)
+        except (sa.exc.ArgumentError, ValueError):
+            raise errors.InvalidDatabaseURL("Invalid DATABASE_URL") from None
+        if url.drivername not in {"postgres", "postgresql", "postgresql+psycopg2"}:
+            raise errors.InvalidDatabaseURL(
+                "DATABASE_URL must identify a Postgres database"
+            )
+        return url.set(drivername="postgresql+psycopg2")
+
+    @staticmethod
     def _copy_revisions(revisions: Iterable[Path], versions: Path) -> None:
         versions.mkdir()
         for source in revisions:
             destination = versions / source.name
             if source.suffix != ".py" or source.name == "__init__.py":
-                raise ValueError(f"Expected a Python revision file, got {source}")
+                raise errors.InvalidRevisionFile(
+                    f"Expected a Python revision file, got {source}"
+                )
             if destination.exists():
-                raise ValueError(f"Duplicate revision filename {source.name}")
+                raise errors.InvalidRevisionFile(
+                    f"Duplicate revision filename {source.name}"
+                )
             copyfile(source, destination)
