@@ -26,6 +26,8 @@ Use `gt st` for the branch graph and PR status. Use `gt gb NAME` to stack a bran
 
 ## Dependency injection
 
+Use classes when they make ownership, state, or cleanup clearer. Callers can instantiate classes directly. Avoid forcing a functional API or hiding instances behind module-level aliases.
+
 In every language, pass dependencies explicitly at the application boundary. Prefer real implementations with isolated resources such as temporary directories and repositories in tests. Do not use mocks or patch global state to simulate dependencies.
 
 ## Code readability
@@ -46,6 +48,7 @@ Put reusable libraries in `common/<language>/<package>/`. Keep build rules and b
 
 ## Python
 
+- In production code and tests, keep imports at module scope. Do not nest imports or define functions inside other functions or methods. Use module-level functions or methods for callbacks and test helpers. Pass dependencies explicitly through parameters or constructors.
 - Use Bazel namespace packages. Put library code in named Python modules and import those modules directly. Do not add `__init__.py` files or use them to re-export APIs.
 - Put production modules at the library root, reusable test support in `testing/`, and `test_*.py` suites in `tests/`. Give each directory a Bazel package. Mark test support test-only. Production must never depend on test support. Do not import other test suites.
 - Follow workspace import paths. Use `__main__.py` for apps. Add direct package names and extras to `bazel/python/packages.in` and follow `bazel/AGENTS.md` to refresh the lockfile and Gazelle manifest. Include all three files. Refresh the virtual environment with `bazel run //:sync_venv`.

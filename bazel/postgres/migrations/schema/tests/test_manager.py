@@ -10,7 +10,7 @@ from bazel.postgres.migrations import errors
 from bazel.postgres.migrations.controller import MigrationController
 from bazel.postgres.migrations.schema.manager import SchemaManager
 from bazel.postgres.migrations.testing import revisions
-from common.python.postgres.testing.loader import postgres_database
+from common.python.postgres.testing.loader import Database
 from common.python.testing.base import TestCase
 
 
@@ -44,9 +44,10 @@ class SchemaManagerTest(TestCase):
         history = [self.initial, candidate]
         SchemaManager.local(self.metadata, history).check()
 
-        url = self.enterContext(postgres_database())
+        db = Database()
+        self.addCleanup(db.close)
         engine = sa.create_engine(
-            sa.make_url(url).set(drivername="postgresql+psycopg2"), module=psycopg2
+            sa.make_url(db.url).set(drivername="postgresql+psycopg2"), module=psycopg2
         )
         self.addCleanup(engine.dispose)
         connection = self.enterContext(engine.connect())

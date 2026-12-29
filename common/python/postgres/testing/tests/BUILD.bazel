@@ -1,0 +1,13 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+# gazelle:data :test_loader //bazel/postgres/testing:database.schema
+
+pytest_test(
+    name = "test_loader",
+    srcs = ["test_loader.py"],
+    data = ["//bazel/postgres/testing:database.schema"],
+    deps = [
+        "//common/python/postgres/testing",
+        "@pypi//psycopg2_binary",
+    ],
+)

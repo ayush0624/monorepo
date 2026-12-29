@@ -1,12 +1,11 @@
 import unittest
-from contextlib import closing
 
 import psycopg2
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from bazel.postgres.ddl.compiler import render
-from common.python.postgres.testing.loader import postgres_database
+from common.python.postgres.testing.loader import Database
 
 
 class CompilerTest(unittest.TestCase):
@@ -29,8 +28,9 @@ class CompilerTest(unittest.TestCase):
             script.index("CREATE INDEX owner_idx"),
             script.index("CREATE INDEX state_idx"),
         )
-        url = self.enterContext(postgres_database())
-        with closing(psycopg2.connect(url)) as conn, conn.cursor() as cursor:
+        db = Database()
+        self.addCleanup(db.close)
+        with db.connection() as conn, conn.cursor() as cursor:
             cursor.execute(script)
             cursor.execute("INSERT INTO owners DEFAULT VALUES")
             cursor.execute(
