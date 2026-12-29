@@ -32,7 +32,7 @@ def main(command: str, manifest: str) -> None:
 
     metadata = import_module(database["models"]).Base.metadata
     if command == "check":
-        SchemaManager.local(metadata, revisions).check(
+        SchemaManager.from_local_env(metadata, revisions).check(
             schema=runfiles.path(args.schema)
         )
         return
@@ -40,7 +40,7 @@ def main(command: str, manifest: str) -> None:
     output = SchemaManager.output_directory(
         os.environ.get("BUILD_WORKSPACE_DIRECTORY", ""), database["migrations"]
     )
-    candidate = SchemaManager.local(metadata, revisions).generate(
+    candidate = SchemaManager.from_local_env(metadata, revisions).generate(
         output, message=args.message
     )
     print(f"Created {candidate}" if candidate else "No schema changes detected.")

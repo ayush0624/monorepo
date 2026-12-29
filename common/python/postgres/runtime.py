@@ -20,7 +20,7 @@ class Postgres:
         self._containers = containers
 
     @classmethod
-    def local(cls, client: DockerClient) -> Postgres:
+    def from_local_env(cls, client: DockerClient) -> Postgres:
         archive = runfiles.path("monorepo/bazel/postgres/image/load/tarball.tar")
         id_file = runfiles.path("monorepo/bazel/postgres/image/image.id")
         return cls(Runtime(client, ImageLoader(archive, id_file)))
