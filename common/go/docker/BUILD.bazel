@@ -1,0 +1,23 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "docker",
+    srcs = ["client.go"],
+    importpath = "github.com/ayush0624/monorepo/common/go/docker",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_github_containerd_errdefs//:errdefs",
+        "@com_github_moby_moby_api//types/container",
+        "@com_github_moby_moby_client//:client",
+    ],
+)
+
+go_test(
+    name = "docker_test",
+    srcs = ["client_test.go"],
+    embed = [":docker"],
+    deps = [
+        "@com_github_moby_moby_api//types/container",
+        "@com_github_stretchr_testify//require",
+    ],
+)

@@ -39,6 +39,9 @@ jobs:
           external-cache: true
           repository-cache: true
 
+      - name: Check Docker Engine
+        run: docker version --format 'Docker Engine {{.Server.Version}}'
+
       - name: Build and test
         env:
           CC: clang
@@ -61,6 +64,8 @@ jobs:
           fi
           unset WRITE_KEY READ_KEY
           swiftc --version
+          # Exercise real Postgres on every runner. The full suite reuses these results.
+          bazel test "${flags[@]}" --nocache_test_results //common/go/postgres/...
           bazel test "${flags[@]}" //...
 
   applecross:

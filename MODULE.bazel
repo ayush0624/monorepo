@@ -78,7 +78,7 @@ go_sdk.download(version = "1.24.12")
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
-use_repo(go_deps, "com_github_spf13_cobra", "com_github_stretchr_testify", "net_howett_plist")
+use_repo(go_deps, "com_github_containerd_errdefs", "com_github_lib_pq", "com_github_moby_moby_api", "com_github_moby_moby_client", "com_github_spf13_cobra", "com_github_stretchr_testify", "net_howett_plist")
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(
