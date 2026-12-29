@@ -15,10 +15,12 @@ manifest:
     bcrypt: bcrypt
     certifi: certifi
     cffi: cffi
+    charset_normalizer: charset_normalizer
     click: click
     colorama: colorama
     cryptography: cryptography
     dns: dnspython
+    docker: docker
     dotenv: python_dotenv
     ecdsa: ecdsa
     email_validator: email_validator
@@ -67,13 +69,15 @@ manifest:
     pygments: pygments
     pytest: pytest
     python_multipart: python_multipart
+    requests: requests
     rsa: rsa
     six: six
     sqlalchemy: sqlalchemy
     starlette: starlette
     typing_extensions: typing_extensions
     typing_inspection: typing_inspection
+    urllib3: urllib3
     uvicorn: uvicorn
   pip_repository:
     name: pypi
-integrity: 142bf311c69debbccf54e1b34419392f83d0ccd5c10a13dd3f78ff220c5133a4
+integrity: f7311007ebe36188e899054ef394644032954a078c0dc49958f7696fdc4d3b63

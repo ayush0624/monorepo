@@ -1,0 +1,10 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_loader",
+    srcs = ["test_loader.py"],
+    deps = [
+        "//common/python/docker",
+        "//common/python/testing:base",
+    ],
+)

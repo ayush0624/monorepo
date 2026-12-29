@@ -5,6 +5,9 @@
 # Enable Go race detection
 build --@rules_go//go/config:race
 
+# Use Python namespace packages without synthesizing __init__.py files.
+build --incompatible_default_to_explicit_init_py
+
 # Enable Python Linters
 build --aspects=//bazel:lint.bzl%ruff
 build --@aspect_rules_lint//lint:fail_on_violation
