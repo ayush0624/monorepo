@@ -33,8 +33,8 @@ func (i *Instance) Close() error {
 }
 
 // CreateDatabase creates a disposable database on this instance.
-func (i *Instance) CreateDatabase(ctx context.Context) (*db.Database, error) {
-	return db.Create(ctx, i.endpoint)
+func (i *Instance) CreateDatabase(ctx context.Context, schema []byte) (*db.Database, error) {
+	return db.Create(ctx, i.endpoint, schema)
 }
 
 // Shared reuses one container per purpose and pinned image.

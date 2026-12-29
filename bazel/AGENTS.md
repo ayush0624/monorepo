@@ -30,6 +30,8 @@ Add `# gazelle:data :test_crud //app/db:database.schema` below the loads in a te
 
 Import `Database` from `common.python.postgres.testing.loader`. Create `db = Database("app/db/database.schema.sql")` and immediately register `self.addCleanup(db.close)`. Use `db.url` for application engines or `with db.connection() as conn:` for a single transaction. Register pool cleanup after database cleanup so pools close first. Infrastructure tests can use `Database()` for an empty database with admin access.
 
+In Go tests, call `postgrestest.NewDatabase(t, "app/db/database.schema.sql")` from `common/go/postgres/testing`. Pass `db.URL()` to the application and register pool cleanup with `t.Cleanup`. The loader registers database cleanup automatically. Omit the schema argument for an empty admin database.
+
 ## Python
 
 All Python dependencies are managed through `bazel/python/packages.in`. After modifying this file, run:

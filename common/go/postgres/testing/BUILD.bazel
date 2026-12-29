@@ -1,5 +1,7 @@
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
+# gazelle:data :testing_test //bazel/postgres/testing:database.schema
+
 package(default_testonly = True)
 
 go_library(
@@ -10,6 +12,7 @@ go_library(
     deps = [
         "//common/go/postgres",
         "//common/go/postgres/db",
+        "//common/go/runfiles",
         "@com_github_moby_moby_client//:client",
     ],
 )
@@ -17,6 +20,7 @@ go_library(
 go_test(
     name = "testing_test",
     srcs = ["loader_test.go"],
+    data = ["//bazel/postgres/testing:database.schema"],
     embed = [":testing"],
-    deps = ["@com_github_stretchr_testify//require"],
+    deps = ["@com_github_stretchr_testify//suite"],
 )
