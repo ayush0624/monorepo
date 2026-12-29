@@ -11,6 +11,8 @@ Group Gazelle directives directly below the last `load()` statement and before t
 
 Always use `bazel run //:autofix` to generate and update Bazel targets with Gazelle. Never manually create or edit targets without explicit user approval. Do not bypass generation with `gazelle:ignore`. If Gazelle cannot express a target, explain the limitation and ask for approval before adding it manually.
 
+Prefer a typed Starlark rule with explicit inputs, outputs, and tools over a `genrule` for custom build actions.
+
 ## Version control with git-spice
 
 Use `gt st` for the branch graph and PR status. Use `gt gb NAME` to stack a branch or `gt gwt DIRECTORY BRANCH` to create a worktree from master. Inspect changes with `git status` and `git diff`. Stage new files explicitly before `gt gc "message"`, which also commits modified tracked files. Use `gt pr` for stack submission and `gt sync` from a clean worktree after merging. Use `gh` for GitHub checks and reviews.

@@ -1,11 +1,14 @@
 load("@rules_python//python:defs.bzl", "py_library")
 
-# gazelle:data :postgres //bazel/postgres/image:tarball
+# gazelle:data :postgres //bazel/postgres/image:tarball //bazel/postgres/image:image_id
 
 py_library(
     name = "postgres",
     srcs = ["runtime.py"],
-    data = ["//bazel/postgres/image:tarball"],
+    data = [
+        "//bazel/postgres/image:image_id",
+        "//bazel/postgres/image:tarball",
+    ],
     visibility = ["//:__subpackages__"],
     deps = [
         "//common/python/docker",

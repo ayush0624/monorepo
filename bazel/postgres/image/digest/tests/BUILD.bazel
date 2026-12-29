@@ -1,0 +1,10 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_archive",
+    srcs = ["test_archive.py"],
+    deps = [
+        "//bazel/postgres/image/digest",
+        "//common/python/testing:base",
+    ],
+)

@@ -1,31 +1,38 @@
 package loader
 
 import (
-	"archive/tar"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
 )
 
-func TestImageIDFromManifestAfterLayer(t *testing.T) {
-	file, err := os.CreateTemp(t.TempDir(), "*.tar")
-	require.NoError(t, err)
-	writer := tar.NewWriter(file)
-	require.NoError(t, writer.WriteHeader(&tar.Header{Name: "layer.tar", Size: 5}))
-	_, err = writer.Write([]byte("layer"))
-	require.NoError(t, err)
+type LoaderSuite struct {
+	suite.Suite
+	archive string
+	idFile  string
+}
 
-	digest := strings.Repeat("a", 64)
-	manifest := []byte(`[{"Config":"blobs/sha256/` + digest + `"}]`)
-	require.NoError(t, writer.WriteHeader(&tar.Header{Name: "manifest.json", Size: int64(len(manifest))}))
-	_, err = writer.Write(manifest)
-	require.NoError(t, err)
-	require.NoError(t, writer.Close())
-	require.NoError(t, file.Close())
+func TestLoader(t *testing.T) { suite.Run(t, new(LoaderSuite)) }
 
-	image, err := open(file.Name())
-	require.NoError(t, err)
-	require.Equal(t, "sha256:"+digest, image.ImageID())
+func (s *LoaderSuite) SetupTest() {
+	dir := s.T().TempDir()
+	s.archive = filepath.Join(dir, "image.tar")
+	s.idFile = filepath.Join(dir, "image.id")
+}
+
+func (s *LoaderSuite) TestReadsImageIDWithoutOpeningArchive() {
+	id := "sha256:" + strings.Repeat("a", 64)
+	s.Require().NoError(os.WriteFile(s.idFile, []byte(id+"\n"), 0600))
+	image, err := New(s.archive, s.idFile)
+	s.Require().NoError(err)
+	s.Equal(id, image.ImageID())
+}
+
+func (s *LoaderSuite) TestMissingImageIDFailsAtConstruction() {
+	_, err := New(s.archive, s.idFile)
+	s.ErrorIs(err, os.ErrNotExist)
+	s.ErrorContains(err, s.idFile)
 }

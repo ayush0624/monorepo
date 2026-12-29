@@ -22,7 +22,8 @@ class Postgres:
     @classmethod
     def local(cls, client: DockerClient) -> Postgres:
         archive = runfiles.path("monorepo/bazel/postgres/image/load/tarball.tar")
-        return cls(Runtime(client, ImageLoader(archive)))
+        id_file = runfiles.path("monorepo/bazel/postgres/image/image.id")
+        return cls(Runtime(client, ImageLoader(archive, id_file)))
 
     def shared(self, purpose: str) -> str:
         """Return a ready admin URL for the given purpose and pinned image."""

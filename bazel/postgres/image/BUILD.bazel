@@ -1,4 +1,5 @@
 load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+load(":defs.bzl", "docker_image_id")
 
 # Keep the layout in the main repository so oci_load can resolve its runfiles.
 oci_image(
@@ -17,5 +18,12 @@ filegroup(
     name = "tarball",
     srcs = [":load"],
     output_group = "tarball",
+    visibility = ["//:__subpackages__"],
+)
+
+docker_image_id(
+    name = "image_id",
+    out = "image.id",
+    archive = ":tarball",
     visibility = ["//:__subpackages__"],
 )

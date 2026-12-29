@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ayush0624/monorepo/common/go/docker/loader"
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 	"github.com/stretchr/testify/suite"
@@ -27,7 +26,7 @@ func (s *PostgresSuite) SetupTest() {
 func TestPostgres(t *testing.T) { suite.Run(t, new(PostgresSuite)) }
 
 func (s *PostgresSuite) TestLoadPinnedPostgresImage() {
-	packaged, err := loader.New(imageArchive)
+	packaged, err := packagedImage()
 	s.Require().NoError(err)
 	ctx := s.T().Context()
 	s.Require().NoError(packaged.Load(ctx, s.engine))
