@@ -12,6 +12,7 @@ py_library(
     deps = [
         "//bazel/python:sqlalchemy",
         "//common/python/fastapi",
+        "//projects/bookshelf/db",
         "@pypi//fastapi",
         "@pypi//pydantic",
     ],

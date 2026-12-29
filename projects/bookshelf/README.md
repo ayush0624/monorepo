@@ -1,29 +1,46 @@
 # Bookshelf API
 
-A FastAPI-based bookshelf management system with full CRUD operations.
+Bookshelf is a FastAPI service for creating, listing, updating and deleting books.
 
-## Project Structure
+## Run locally
 
-- **tutorial/**: Learning materials and exercises covering FastAPI fundamentals before implementing the main bookshelf application
-- **main/**: Main application code
+Start Docker and run `bazel run //projects/bookshelf:dev`. For automatic reloads,
+use `ibazel run --config=dev //projects/bookshelf:dev`. Open
+[the API docs](http://localhost:8000/docs) or check `curl http://localhost:8000/ping`.
 
-## Features
+The devserver creates a persistent database for this worktree on the shared
+`monorepo-postgres` server, applies pending migrations and sets `DATABASE_URL`.
+Stopping the app leaves the database available for the next launch. The first
+launch starts with an empty shelf. Existing SQLite files such as
+`~/Downloads/bookshelf.db` are left alone and their contents are not imported.
 
-- **CRUD Endpoints**: Create, Read, Update, and Delete books
-- **SQLite Backend**: Lightweight database for persistent storage
-- **Dependency Injection**: Uses FastAPI's `Depends(get_db)` pattern for database session management
+To run against an existing, migrated Postgres database, export `DATABASE_URL`
+and run `bazel run //projects/bookshelf/main:main_bin`.
 
-## API Endpoints
+## Use the API
 
-- `POST /books` - Create a new book
-- `GET /books` - List all books
-- `GET /books/{id}` - Get a specific book by ID
-- `PUT /books/{id}` - Update a book
-- `DELETE /books/{id}` - Delete a book
+```sh
+curl -X POST http://localhost:8000/books/ -H 'Content-Type: application/json' \
+  -d '{"name":"Kindred","author":"Octavia Butler"}'
+curl http://localhost:8000/books/
+```
 
-## Architecture
+Use the returned integer ID with `GET`, `PUT` or `DELETE` on `/books/{id}`.
+A partial update can change the name, author or both.
 
-- **Database**: SQLite with SQLAlchemy ORM
-- **Dependency Injection**: Database sessions managed through FastAPI's dependency injection system
-- **Models**: SQLAlchemy models for book entities
-- **Schemas**: Pydantic models for request/response validation
+## Develop and test
+
+Run `bazel test //projects/bookshelf/...` with Docker running. API tests load
+the compiled schema into a fresh database per test. The schema check verifies
+the migration history against the models.
+
+After changing `db/models.py`, run the following commands and review the new
+revision in `db/migrations/` before committing it.
+
+```sh
+bazel run //projects/bookshelf/db:database.generate -- -m "Describe the change"
+bazel run //:autofix
+bazel test //projects/bookshelf/db:database.check
+```
+
+The separate student exercises in `tutorial/` still use SQLite.

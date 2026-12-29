@@ -1,9 +1,21 @@
 load("//bazel/python:defs.bzl", "pytest_test")
 
+# gazelle:data :test_api //projects/bookshelf/db:database.schema
+
 pytest_test(
     name = "test_api",
     srcs = ["test_api.py"],
+    data = ["//projects/bookshelf/db:database.schema"],
     deps = [
         "//projects/bookshelf/main/testing",
+    ],
+)
+
+pytest_test(
+    name = "test_health",
+    srcs = ["test_health.py"],
+    deps = [
+        "//common/python/fastapi/testing",
+        "//projects/bookshelf/main",
     ],
 )

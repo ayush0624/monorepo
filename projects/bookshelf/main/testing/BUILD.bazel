@@ -6,8 +6,8 @@ py_library(
     srcs = ["base.py"],
     visibility = ["//:__subpackages__"],
     deps = [
-        "//bazel/python:sqlalchemy",
         "//common/python/fastapi/testing",
+        "//common/python/postgres/testing",
         "//projects/bookshelf/main",
     ],
 )

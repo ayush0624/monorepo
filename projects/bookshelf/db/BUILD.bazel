@@ -1,0 +1,17 @@
+load("@rules_python//python:defs.bzl", "py_library")
+load("//bazel/postgres:defs.bzl", "postgres_database")
+
+# gazelle:postgres_database database //projects/bookshelf/db //projects/bookshelf/db/migrations
+
+py_library(
+    name = "db",
+    srcs = ["models.py"],
+    visibility = ["//:__subpackages__"],
+    deps = ["//bazel/python:sqlalchemy"],
+)
+
+postgres_database(
+    name = "database",
+    migrations = "//projects/bookshelf/db/migrations",
+    models = "//projects/bookshelf/db",
+)
