@@ -28,7 +28,8 @@ final class MirrorDecoder implements AutoCloseable {
     private int width = 1920;
     private int height = 1080;
     private boolean closed;
-    private long started, received, released, rendered, drops;
+    private int generation;
+    private long started, received, decoded, presented, lastInput;
 
     MirrorDecoder(Surface surface, Listener listener) {
         this.surface = surface;
@@ -44,25 +45,41 @@ final class MirrorDecoder implements AutoCloseable {
         this.height = height;
     }
 
+    // Overlap codec initialization with stream setup. Never hold the native
+    // connection thread waiting for hardware, or feed inter frames before SPS.
+    synchronized void prepare() {
+        int session = generation;
+        output.post(() -> {
+            synchronized (this) {
+                if (session != generation || closed || codec != null || !surface.isValid()) return;
+                try {
+                    start();
+                } catch (IOException | RuntimeException error) {
+                    Log.w(TAG, "AVC warmup failed, retrying on first frame", error);
+                    reset();
+                }
+            }
+        });
+    }
+
     synchronized void feed(byte[] data, long ntpTimeNs) {
         if (closed || !surface.isValid()) return;
         try {
+            if (received == 0 && !hasKeyframe(data)) return;
             if (codec == null) {
-                if (!hasKeyframe(data)) return;
                 start();
             }
             received++;
             // Drain even when the decoder is full. Waiting only for an input
             // callback can leave all buffers held by the output side on Fire OS 6.
-            long deadline = SystemClock.uptimeMillis() + (received == 1 ? 500 : 32);
+            long deadline = SystemClock.uptimeMillis() + (decoded == 0 ? 1000 : 500);
             int index;
             do {
                 drain();
                 index = codec.dequeueInputBuffer(2000);
             } while (index < 0 && SystemClock.uptimeMillis() < deadline);
             if (index < 0) {
-                if (++drops == 1) logStats();
-                return;
+                throw new IllegalStateException("AVC decoder stopped accepting frames");
             }
             ByteBuffer input = codec.getInputBuffer(index);
             if (input == null || data.length > input.capacity()) {
@@ -75,8 +92,9 @@ final class MirrorDecoder implements AutoCloseable {
             if (received == 1) Log.i(TAG, "Queued initial AVC packet, bytes=" + data.length);
             drain();
             // A static desktop can stop sending before the final output is ready.
+            lastInput = SystemClock.uptimeMillis();
             output.removeCallbacks(drainTail);
-            output.postDelayed(drainTail, 20);
+            if (decoded < received) output.postDelayed(drainTail, 4);
         } catch (IOException | RuntimeException error) {
             fail(error);
         }
@@ -98,7 +116,6 @@ final class MirrorDecoder implements AutoCloseable {
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 2 * 1024 * 1024);
         codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
         codec.configure(format, surface, null, 0);
-        codec.setOnFrameRenderedListener(this::frameRendered, output);
         codec.start();
         started = SystemClock.elapsedRealtime();
         Log.i(TAG, codec.getName() + " decoding " + width + "x" + height);
@@ -110,39 +127,45 @@ final class MirrorDecoder implements AutoCloseable {
         if (codec == null) return;
         try {
             drain();
+            // Bound polling after the sender goes idle. No callbacks into this
+            // monitor from MediaCodec, which holds a listener lock on Android 7.
+            if (decoded < received && SystemClock.uptimeMillis() - lastInput < 150) {
+                output.postDelayed(drainTail, 4);
+            }
         } catch (RuntimeException error) {
             fail(error);
         }
     }
 
     private void drain() {
+        int newest = -1;
         while (true) {
             int index = codec.dequeueOutputBuffer(info, 0);
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 Log.i(TAG, "Output " + codec.getOutputFormat());
             } else if (index < 0) {
-                return;
+                break;
             } else {
-                // The sender's NTP timestamp is not the TV's monotonic display clock.
-                codec.releaseOutputBuffer(index, System.nanoTime());
-                if (++released == 1) {
-                    Log.i(TAG, "First decoded frame sent to surface");
-                    listener.firstFrame();
-                }
-                if (released % 300 == 0) logStats();
+                // Keep every compressed reference picture. Only skip display of
+                // stale pictures when a newer decoded one is already available.
+                if (newest >= 0) codec.releaseOutputBuffer(newest, false);
+                newest = index;
+                decoded++;
             }
         }
-    }
-
-    // Older Android releases can omit render notifications. Use them only for telemetry.
-    private synchronized void frameRendered(MediaCodec source, long ptsUs, long nanoTime) {
-        if (source == codec && ++rendered == 1) Log.i(TAG, "First frame rendered");
+        if (newest < 0) return;
+        codec.releaseOutputBuffer(newest, System.nanoTime());
+        if (++presented == 1) {
+            Log.i(TAG, "First decoded frame sent to surface");
+            listener.firstFrame();
+        }
+        if (presented == 60 || presented % 300 == 0) logStats();
     }
 
     private void logStats() {
         long elapsed = SystemClock.elapsedRealtime() - started;
-        Log.i(TAG, "elapsedMs=" + elapsed + " received=" + received + " released=" + released
-                + " rendered=" + rendered + " inputTimeouts=" + drops);
+        Log.i(TAG, "elapsedMs=" + elapsed + " received=" + received + " decoded=" + decoded
+                + " sentToSurface=" + presented + " skipped=" + (decoded - presented));
     }
 
     private void fail(Exception error) {
@@ -152,12 +175,13 @@ final class MirrorDecoder implements AutoCloseable {
     }
 
     synchronized void reset() {
+        generation++;
         if (codec == null) return;
         logStats();
         output.removeCallbacks(drainTail);
         MediaCodec previous = codec;
         codec = null;
-        received = released = rendered = drops = 0;
+        received = decoded = presented = 0;
         try {
             previous.release();
         } catch (RuntimeException error) {

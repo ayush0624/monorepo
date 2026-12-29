@@ -39,6 +39,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private NativeBridge bridge;
     private long handle;
     private boolean started;
+    private boolean audioStarted;
     private boolean closed;
     private String name = "AirPlayTV";
     private int connections;
@@ -51,6 +52,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
                 context.getSystemService(WifiManager.class), new Discovery.Listener() {
             @Override public void ready(String registeredName) {
                 name = registeredName;
+                Log.i(TAG, "Discovery ready");
                 if (connections == 0) listener.ready(name);
             }
 
@@ -165,10 +167,15 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     }
 
     @Override public void onDisplayPin(String pin) {
-        post(() -> listener.pin(pin));
+        long requested = android.os.SystemClock.elapsedRealtime();
+        post(() -> {
+            listener.pin(pin);
+            Log.i(TAG, "PIN UI updated, dispatchMs=" + (android.os.SystemClock.elapsedRealtime() - requested));
+        });
     }
 
     @Override public void onConnectionInit() {
+        Log.i(TAG, "Connection opened");
         post(() -> connections++);
     }
 
@@ -176,7 +183,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         post(() -> {
             if (connections > 0) connections--;
             if (connections == 0) {
-                bridge.nativeServerAudioStop(handle);
+                stopAudio();
                 decoder.reset();
                 listener.ready(name);
             }
@@ -189,7 +196,9 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     }
 
     @Override public void onMirrorRunning(boolean running) {
-        if (!running) {
+        if (running) {
+            decoder.prepare();
+        } else {
             decoder.reset();
             post(() -> listener.ready(name));
         }
@@ -212,12 +221,18 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
                 Log.w(TAG, "Could not open audio output");
                 return;
             }
+            audioStarted = true;
             bridge.nativeServerAudioFormat(handle, codec, framesPerPacket);
         });
     }
 
+    private void stopAudio() {
+        if (audioStarted) bridge.nativeServerAudioStop(handle);
+        audioStarted = false;
+    }
+
     @Override public void onAudioTeardown() {
-        post(() -> bridge.nativeServerAudioStop(handle));
+        post(this::stopAudio);
     }
 
     @Override public float onClientVolumeQuery() {
