@@ -20,6 +20,7 @@ bazel_dep(name = "aspect_rules_lint", version = "1.9.1")
 # Older transitive Node toolchains use a rule attribute removed in Bazel 9.
 bazel_dep(name = "rules_nodejs", version = "6.7.7", repo_name = None)
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "rules_itest", version = "0.0.61")
 bazel_dep(name = "rules_multirun", version = "0.13.0")
 
 # Keep the rules_apple patches in sync with this commit's MODULE.bazel.
@@ -62,6 +63,13 @@ use_repo(apple_cross_toolchain, "apple_cross_toolchain")
 register_toolchains(
     "@rules_applecross//toolchain:apple_bundling_on_macos",
     "@rules_applecross//toolchain:apple_bundling_on_linux",
+)
+
+# Let rules_itest honor graceful shutdown for Docker-backed services on Ctrl-C.
+single_version_override(
+    module_name = "rules_itest",
+    patch_strip = 1,
+    patches = ["//bazel/devserver:rules_itest_shutdown.patch"],
 )
 
 # uv requires even temporary PEP 751 output files to be named pylock*.toml.

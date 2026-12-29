@@ -42,6 +42,10 @@ Use Bazel from the repository root. Run `bazel run //:autofix` before committing
 
 Never use `internal/` directories in this repository. Place each named package directly under its owner, such as `bazel/homebrew/gazelle/directives`. Use Bazel visibility to control access.
 
+## Devservers
+
+Use `ibazel run --config=dev //path/to/project:dev` for watched development. The config enables per-service reloads in `rules_itest` so editing one app leaves unrelated services and Postgres running. Use `bazel run //path/to/project:dev` for a single launch. Keep `--config=dev` off ordinary builds and tests.
+
 ## Shared libraries
 
 Put reusable libraries in `common/<language>/<package>/`. Keep build rules and bootstrap tools in `bazel/` and application-specific helpers under the owning project. Shared libraries should not depend on `projects/`.

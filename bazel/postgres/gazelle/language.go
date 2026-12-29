@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	devKind      = "devserver"
 	databaseKind = "postgres_database"
 	emptyKind    = "empty_migrations"
 )
@@ -35,10 +36,13 @@ type settings struct {
 
 func NewLanguage() language.Language         { return data.Wrap(&extension{}) }
 func (*extension) Name() string              { return "postgres" }
-func (*extension) KnownDirectives() []string { return []string{databaseKind} }
+func (*extension) KnownDirectives() []string { return []string{databaseKind, devKind} }
 
 func (*extension) Loads() []rule.LoadInfo {
-	return []rule.LoadInfo{{Name: "//bazel/postgres:defs.bzl", Symbols: []string{databaseKind, emptyKind}}}
+	return []rule.LoadInfo{
+		{Name: "//bazel/postgres:defs.bzl", Symbols: []string{databaseKind, emptyKind}},
+		{Name: "//bazel/devserver:defs.bzl", Symbols: []string{devKind}},
+	}
 }
 
 func (*extension) Kinds() map[string]rule.KindInfo {
@@ -46,6 +50,10 @@ func (*extension) Kinds() map[string]rule.KindInfo {
 		databaseKind: {
 			NonEmptyAttrs:  map[string]bool{"models": true, "migrations": true},
 			MergeableAttrs: map[string]bool{"models": true, "migrations": true},
+		},
+		devKind: {
+			NonEmptyAttrs:  map[string]bool{"apps": true},
+			MergeableAttrs: map[string]bool{"postgres": true, "apps": true},
 		},
 		emptyKind: {},
 	}
@@ -118,9 +126,27 @@ func (e *extension) GenerateRules(args language.GenerateArgs) language.GenerateR
 		result.Gen = append(result.Gen, target)
 	}
 	if args.File != nil {
+		for _, directive := range args.File.Directives {
+			if directive.Key != devKind {
+				continue
+			}
+			fields := strings.Fields(directive.Value)
+			if len(fields) < 3 || strings.ContainsAny(fields[0], "/:") || hasTarget(result.Gen, fields[0]) {
+				log.Fatalf("//%s: expected gazelle:devserver NAME DATABASE APP [APP...], got %q", args.Rel, directive.Value)
+			}
+			for _, dep := range fields[1:] {
+				if _, err := label.Parse(dep); err != nil {
+					log.Fatalf("//%s: gazelle:devserver: %v", args.Rel, err)
+				}
+			}
+			target := rule.NewRule(devKind, fields[0])
+			target.SetAttr("postgres", fields[1])
+			target.SetAttr("apps", fields[2:])
+			result.Gen = append(result.Gen, target)
+		}
 		for _, old := range args.File.Rules {
-			if old.Kind() == databaseKind && !hasTarget(result.Gen, old.Name()) {
-				result.Empty = append(result.Empty, rule.NewRule(databaseKind, old.Name()))
+			if (old.Kind() == databaseKind || old.Kind() == devKind) && !hasTarget(result.Gen, old.Name()) {
+				result.Empty = append(result.Empty, rule.NewRule(old.Kind(), old.Name()))
 			}
 		}
 	}

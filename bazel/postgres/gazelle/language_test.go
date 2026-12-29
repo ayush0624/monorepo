@@ -152,3 +152,20 @@ go_library(name = "publisher", data = ["existing.txt"])
 	s.plugin.GenerateRules(child)
 	s.Nil(child.OtherGen[0].Attr("data"))
 }
+
+func (s *GenerationSuite) TestDevserverGroupsApplications() {
+	args := s.configure("app", "# gazelle:devserver dev //app/db:database :backend //web:frontend\n")
+	result := s.plugin.GenerateRules(args)
+	s.Require().Len(result.Gen, 1)
+	s.Equal("devserver", result.Gen[0].Kind())
+	s.Equal("dev", result.Gen[0].Name())
+	s.Equal("//app/db:database", result.Gen[0].AttrString("postgres"))
+	s.Equal([]string{":backend", "//web:frontend"}, result.Gen[0].AttrStrings("apps"))
+}
+
+func (s *GenerationSuite) TestRemovedDevserver() {
+	args := s.configure("app", `devserver(name="dev", postgres=":database", apps=[":app"])`)
+	result := s.plugin.GenerateRules(args)
+	s.Require().Len(result.Empty, 1)
+	s.Equal("devserver", result.Empty[0].Kind())
+}

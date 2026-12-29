@@ -1,0 +1,19 @@
+--- a/runner/runner.go
++++ b/runner/runner.go
+@@ -266 +266,6 @@
+-	cmd := exec.CommandContext(ctx, s.Exe, s.Args...)
++	// On Ctrl-C svcinit cancels ctx before StopAll. Let StopAll send the
++	// configured SIGTERM and enforce its timeout before resorting to SIGKILL.
++	if s.Type == "service" && s.ShutdownSignal == "SIGTERM" {
++		ctx = context.WithoutCancel(ctx)
++	}
++	cmd := exec.CommandContext(ctx, s.Exe, s.Args...)
+--- a/cmd/svcinit/main.go
++++ b/cmd/svcinit/main.go
+@@ -155,2 +155,4 @@
+-		return states
+-	})
++		return states
++	})
++	// A failed task during reload also needs to stop the running services.
++	defer mustStopAllForExit()
