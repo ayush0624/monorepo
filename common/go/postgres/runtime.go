@@ -7,6 +7,7 @@ import (
 
 	"github.com/ayush0624/monorepo/common/go/docker"
 	"github.com/ayush0624/monorepo/common/go/docker/loader"
+	"github.com/ayush0624/monorepo/common/go/runfiles"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
@@ -27,10 +28,20 @@ func NewRuntime(containers Containers) *Runtime {
 	return &Runtime{containers: containers}
 }
 
-const imageArchive = "monorepo/bazel/postgres/image/load/tarball.tar"
+func packagedImage() (*loader.Loader, error) {
+	archive, err := runfiles.Path("monorepo/bazel/postgres/image/load/tarball.tar")
+	if err != nil {
+		return nil, err
+	}
+	idFile, err := runfiles.Path("monorepo/bazel/postgres/image/image.id")
+	if err != nil {
+		return nil, err
+	}
+	return loader.New(archive, idFile)
+}
 
 func NewLocalRuntime(engine *client.Client) (*Runtime, error) {
-	image, err := loader.New(imageArchive)
+	image, err := packagedImage()
 	if err != nil {
 		return nil, err
 	}
