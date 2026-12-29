@@ -43,3 +43,6 @@ build:applecross --xcode_version_config=@apple_cross_toolchain//:host_xcodes
 build:applecross --@build_bazel_rules_apple//apple:sdk_tool_files=@apple_cross_toolchain//:sdk_tool_files
 build:applecross --action_env=DEVELOPER_DIR=external/rules_applecross++apple_cross_toolchain+apple_cross_toolchain/Xcode.app/Contents/Developer
 build:applecross --action_env=PATH=external/rules_applecross++apple_cross_toolchain+apple_cross_toolchain/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/bin:/usr/bin:/usr/local/bin
+
+# Enable rules_itest version files only for watched devservers.
+common:dev --@rules_itest//:enable_per_service_reload

@@ -1,0 +1,15 @@
+load("@rules_go//go:def.bzl", "go_library")
+
+go_library(
+    name = "command",
+    srcs = ["command.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/devserver/command",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//bazel/devserver/database",
+        "//common/go/postgres",
+        "//common/go/runfiles",
+        "@com_github_moby_moby_client//:client",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
