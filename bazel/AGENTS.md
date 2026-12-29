@@ -16,6 +16,14 @@ To publish a Go CLI, put `# gazelle:brew install :BINARY as FORMULA` directly be
 
 Pin third-party host archives in `bazel/binaries.lock.json` and import their repositories with `use_repo(binaries, ...)` in `MODULE.bazel`. Use `common/go/runfiles` to resolve Bazel data dependencies in Go.
 
+## Postgres databases
+
+Applications and tests in any language can use the same Postgres database definition. Author the schema in two Python libraries. One contains `models.py` exposing SQLAlchemy’s `Base.metadata` and the other contains the Alembic revisions.
+
+Add `# gazelle:postgres_database NAME MODELS MIGRATIONS` below the loads in the database BUILD file. Supply the target name and both library labels explicitly. For example, in `app/db/BUILD.bazel` with `# gazelle:python_generation_mode file`, use `# gazelle:postgres_database database :models //app/db/migrations`.
+
+For the first revision, create `app/db/migrations/BUILD.bazel` with `# gazelle:python_generation_mode package` and run `bazel run //:autofix`. Run `bazel run //app/db:database.generate -- -m "Initial schema"` and review the revision. Run autofix again to replace the empty placeholder with the migrations library, then run `bazel test //app/db:database.check`.
+
 ## Python
 
 All Python dependencies are managed through `bazel/python/packages.in`. After modifying this file, run:

@@ -1,0 +1,119 @@
+package gazelle
+
+import (
+	"testing"
+
+	"github.com/bazelbuild/bazel-gazelle/config"
+	"github.com/bazelbuild/bazel-gazelle/language"
+	"github.com/bazelbuild/bazel-gazelle/rule"
+	"github.com/stretchr/testify/suite"
+)
+
+type GenerationSuite struct {
+	suite.Suite
+	plugin language.Language
+	config *config.Config
+}
+
+func TestGeneration(t *testing.T) { suite.Run(t, new(GenerationSuite)) }
+
+func (s *GenerationSuite) SetupTest() {
+	s.plugin = NewLanguage()
+	s.config = config.New()
+}
+
+func (s *GenerationSuite) configure(pkg, content string) language.GenerateArgs {
+	s.T().Helper()
+	file, err := rule.LoadData("BUILD.bazel", pkg, []byte(content))
+	s.Require().NoError(err)
+	s.plugin.Configure(s.config, pkg, file)
+	s.plugin.Fix(s.config, file)
+	return language.GenerateArgs{Config: s.config, File: file, Rel: pkg}
+}
+
+func (s *GenerationSuite) TestExplicitLabelsForEachDatabase() {
+	args := s.configure("app", `# gazelle:postgres_database primary :models //app/history
+# gazelle:postgres_database logs //shared/models:events :audit
+`)
+	result := s.plugin.GenerateRules(args)
+	s.Require().Len(result.Gen, 2)
+	s.Len(result.Imports, 2)
+	s.Equal("postgres_database", result.Gen[0].Kind())
+	s.Equal("primary", result.Gen[0].Name())
+	s.Equal(":models", result.Gen[0].AttrString("models"))
+	s.Equal("//app/history", result.Gen[0].AttrString("migrations"))
+	s.Equal("logs", result.Gen[1].Name())
+	s.Equal("//shared/models:events", result.Gen[1].AttrString("models"))
+	s.Equal(":audit", result.Gen[1].AttrString("migrations"))
+}
+
+func (s *GenerationSuite) TestOnlyDeclaredEmptyDirectoryGetsOnePlaceholder() {
+	s.configure("app", `# gazelle:postgres_database first :models //app/history:versions
+# gazelle:postgres_database second :other //app/history:versions
+`)
+	s.config = s.config.Clone()
+	s.plugin.Configure(s.config, "app/history", nil)
+	result := s.plugin.GenerateRules(language.GenerateArgs{Config: s.config, Rel: "app/history"})
+	s.Require().Len(result.Gen, 1)
+	s.Equal("empty_migrations", result.Gen[0].Kind())
+	s.Equal("versions", result.Gen[0].Name())
+	s.Empty(s.plugin.GenerateRules(s.configure("app/history/other", "")).Gen)
+}
+
+func (s *GenerationSuite) TestFirstRevisionReturnsOwnershipToPython() {
+	s.configure("app", "# gazelle:postgres_database db :models //app/history\n")
+	args := s.configure("app/history", `empty_migrations(name = "history")`)
+	s.Empty(args.File.Rules)
+	args.RegularFiles = []string{"initial.py"}
+	args.OtherGen = []*rule.Rule{rule.NewRule("py_library", "history")}
+	s.Empty(s.plugin.GenerateRules(args).Gen)
+}
+
+func (s *GenerationSuite) TestPopulatedPackageCannotBecomeAnEmptyHistory() {
+	s.configure("app", "# gazelle:postgres_database db :models //app/history:missing\n")
+	args := s.configure("app/history", "")
+	args.RegularFiles = []string{"initial.py"}
+	args.OtherGen = []*rule.Rule{rule.NewRule("py_library", "history")}
+	s.Empty(s.plugin.GenerateRules(args).Gen)
+}
+
+func (s *GenerationSuite) TestExistingRevisionTargetIsPreserved() {
+	s.configure("app", "# gazelle:postgres_database db :models //app/history\n")
+	args := s.configure("app/history", `alias(name = "history", actual = "//published/history")`)
+	s.Empty(s.plugin.GenerateRules(args).Gen)
+	s.Require().Len(args.File.Rules, 1)
+	s.Equal("alias", args.File.Rules[0].Kind())
+}
+
+func (s *GenerationSuite) TestLastRevisionRemovalRestoresPlaceholder() {
+	s.configure("app", "# gazelle:postgres_database db :models //app/history\n")
+	args := s.configure("app/history", `py_library(name = "history", srcs = ["removed.py"])`)
+	args.OtherEmpty = []*rule.Rule{rule.NewRule("py_library", "history")}
+	result := s.plugin.GenerateRules(args)
+	s.Require().Len(result.Gen, 1)
+	s.Equal("empty_migrations", result.Gen[0].Kind())
+}
+
+func (s *GenerationSuite) TestRemovingDirectiveCleansOnlyGeneratedRules() {
+	args := s.configure("app", `postgres_database(name = "old", models = ":models", migrations = "//app/history")
+py_library(name = "models", srcs = ["models.py"])
+`)
+	result := s.plugin.GenerateRules(args)
+	s.Empty(result.Gen)
+	s.Require().Len(result.Empty, 1)
+	s.Equal("old", result.Empty[0].Name())
+	child := s.configure("app/history", `empty_migrations(name = "history")`)
+	s.Empty(child.File.Rules)
+	s.Empty(s.plugin.GenerateRules(child).Gen)
+}
+
+func (s *GenerationSuite) TestMissingMigrationLabelIsAnError() {
+	var cfg settings
+	s.ErrorContains(cfg.add("app", "database :models"), "NAME MODELS MIGRATIONS")
+}
+
+func (s *GenerationSuite) TestDuplicateNameIsAnError() {
+	var cfg settings
+	s.Require().NoError(cfg.add("app", "db :models //app/history"))
+	s.ErrorContains(cfg.add("app", "db :other //app/audit"), "duplicate")
+}

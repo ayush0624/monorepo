@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "gazelle",
+    srcs = ["language.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/postgres/gazelle",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@gazelle//config",
+        "@gazelle//label",
+        "@gazelle//language",
+        "@gazelle//rule",
+    ],
+)
+
+go_test(
+    name = "gazelle_test",
+    srcs = ["language_test.go"],
+    embed = [":gazelle"],
+    deps = [
+        "@com_github_stretchr_testify//suite",
+        "@gazelle//config",
+        "@gazelle//language",
+        "@gazelle//rule",
+    ],
+)
