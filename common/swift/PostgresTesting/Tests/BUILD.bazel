@@ -1,0 +1,13 @@
+load("//bazel/swift:defs.bzl", "swift_test")
+
+# gazelle:data :DatabaseTests //bazel/postgres/testing:database.schema
+
+swift_test(
+    name = "DatabaseTests",
+    srcs = ["DatabaseTests.swift"],
+    data = ["//bazel/postgres/testing:database.schema"],
+    deps = [
+        "//common/swift/PostgresTesting",
+        "@swiftpkg_postgres_nio//:PostgresNIO",
+    ],
+)
