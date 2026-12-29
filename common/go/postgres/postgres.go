@@ -1,4 +1,4 @@
-// Package postgres manages disposable PostgreSQL containers and databases.
+// Package postgres manages PostgreSQL servers.
 package postgres
 
 import (
@@ -11,53 +11,47 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ayush0624/monorepo/common/go/postgres/db"
 	"github.com/lib/pq"
 	"github.com/moby/moby/api/types/container"
 )
 
-// Instance owns a dedicated container and its anonymous volumes.
+// Instance is a ready PostgreSQL server. Shared servers outlive their callers.
 type Instance struct {
 	containers Containers
 	id         string
 	endpoint   url.URL
+	shared     bool
 }
 
-func (i *Instance) URL() string  { return i.endpoint.String() }
-func (i *Instance) Close() error { return i.containers.Remove(i.id) }
-
-// Start creates a dedicated server and waits for an authenticated query.
-func (r *Runtime) Start(ctx context.Context) (*Instance, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	server, err := r.containers.Start(ctx, serverOptions())
-	if err != nil {
-		return nil, err
+func (i *Instance) URL() string { return i.endpoint.String() }
+func (i *Instance) Close() error {
+	if i.shared {
+		return nil
 	}
-	endpoint, err := connect(ctx, server)
-	if err != nil {
-		return nil, errors.Join(err, r.containers.Remove(server.ID))
-	}
-	return &Instance{containers: r.containers, id: server.ID, endpoint: endpoint}, nil
+	return i.containers.Remove(i.id)
 }
 
-// NewDatabase creates a fresh database on the shared test server.
-func (r *Runtime) NewDatabase(ctx context.Context) (*db.Database, error) {
+// Start waits for an authenticated connection before returning.
+func (r *Runtime) Start(ctx context.Context, options Options) (*Instance, error) {
+	if options.Volume != "" && options.Password == "" {
+		return nil, errors.New("a named Postgres volume requires a stable password")
+	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	name := fmt.Sprintf("monorepo-postgres-test-%.12s", strings.TrimPrefix(r.containers.ImageID(), "sha256:"))
-	settings := serverOptions()
-	settings.Name = name
-	settings.Config.Labels = map[string]string{"monorepo.postgres.test": "true"}
-	server, err := r.containers.Start(ctx, settings)
+	start := r.containers.Start
+	if options.Shared {
+		start = r.containers.Shared
+	}
+	server, err := start(ctx, options.serverOptions())
 	if err != nil {
 		return nil, err
 	}
-	endpoint, err := connect(ctx, server)
+	instance := &Instance{containers: r.containers, id: server.ID, shared: options.Shared}
+	instance.endpoint, err = connect(ctx, server)
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, instance.Close())
 	}
-	return db.Create(ctx, endpoint)
+	return instance, nil
 }
 
 func connect(ctx context.Context, server *container.InspectResponse) (url.URL, error) {

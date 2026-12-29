@@ -1,0 +1,30 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "database",
+    srcs = [
+        "credentials.go",
+        "server.go",
+        "volume.go",
+    ],
+    importpath = "github.com/ayush0624/monorepo/bazel/devserver/database",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/go/postgres",
+        "@com_github_containerd_errdefs//:errdefs",
+        "@com_github_moby_moby_client//:client",
+    ],
+)
+
+go_test(
+    name = "database_test",
+    srcs = ["server_test.go"],
+    embed = [":database"],
+    deps = [
+        "//common/go/postgres",
+        "@com_github_containerd_errdefs//:errdefs",
+        "@com_github_moby_moby_client//:client",
+        "@com_github_stretchr_testify//require",
+        "@com_github_stretchr_testify//suite",
+    ],
+)

@@ -30,30 +30,33 @@ func NewRuntime(engine *client.Client, image ImageLoader) *Runtime {
 
 func (r *Runtime) ImageID() string { return r.image.ImageID() }
 
-// Start creates a dedicated container. A name opts into sharing with other
-// callers that specified the same image and ownership labels.
+// Shared reuses a named container only when its image and ownership labels match.
+func (r *Runtime) Shared(ctx context.Context, opts client.ContainerCreateOptions) (*container.InspectResponse, error) {
+	if opts.Name == "" || opts.Config == nil || len(opts.Config.Labels) == 0 {
+		return nil, errors.New("shared containers require a name and ownership labels")
+	}
+	opts.Image = r.ImageID()
+	existing, err := r.reuse(ctx, opts)
+	if !errdefs.IsNotFound(err) {
+		return existing, err
+	}
+	created, err := r.Start(ctx, opts)
+	// Another process may have reserved the name between inspect and create.
+	if errdefs.IsConflict(err) {
+		return r.reuse(ctx, opts)
+	}
+	return created, err
+}
+
+// Start always creates a dedicated container. A name reserves exclusive ownership.
 func (r *Runtime) Start(ctx context.Context, opts client.ContainerCreateOptions) (*container.InspectResponse, error) {
 	opts.Image = r.ImageID()
-	if opts.Name != "" {
-		if opts.Config == nil || len(opts.Config.Labels) == 0 {
-			return nil, errors.New("shared containers require ownership labels")
-		}
-		existing, err := r.reuse(ctx, opts)
-		if !errdefs.IsNotFound(err) {
-			return existing, err
-		}
-	}
-
 	created, err := r.engine.ContainerCreate(ctx, opts)
 	if errdefs.IsNotFound(err) {
 		if err := r.image.Load(ctx, r.engine); err != nil {
 			return nil, err
 		}
 		created, err = r.engine.ContainerCreate(ctx, opts)
-	}
-	// Another process may have reserved the name between inspect and create.
-	if opts.Name != "" && errdefs.IsConflict(err) {
-		return r.reuse(ctx, opts)
 	}
 	if err != nil {
 		return nil, err
@@ -133,7 +136,15 @@ func (r *Runtime) waitForPorts(ctx context.Context, info *container.InspectRespo
 func (r *Runtime) Remove(id string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	_, err := r.engine.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	// Give databases a chance to flush their data before removing the container.
+	_, err := r.engine.ContainerStop(ctx, id, client.ContainerStopOptions{})
+	if errdefs.IsNotFound(err) {
+		return nil
+	}
+	if err != nil && !errdefs.IsNotModified(err) {
+		return err
+	}
+	_, err = r.engine.ContainerRemove(ctx, id, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
 	if errdefs.IsNotFound(err) {
 		return nil
 	}

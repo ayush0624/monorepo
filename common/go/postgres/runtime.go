@@ -8,6 +8,7 @@ import (
 	"github.com/ayush0624/monorepo/common/go/docker"
 	"github.com/ayush0624/monorepo/common/go/docker/loader"
 	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 )
@@ -16,6 +17,7 @@ import (
 type Containers interface {
 	ImageID() string
 	Start(context.Context, client.ContainerCreateOptions) (*container.InspectResponse, error)
+	Shared(context.Context, client.ContainerCreateOptions) (*container.InspectResponse, error)
 	Remove(string) error
 }
 
@@ -40,16 +42,38 @@ func postgresPort() network.Port {
 	return port
 }
 
-func serverOptions() client.ContainerCreateOptions {
+// MajorVersion must match the pinned image and its volume layout.
+const MajorVersion = "18"
+
+// Options describes a server. The zero value creates a disposable instance.
+type Options struct {
+	Name     string
+	Password string
+	Volume   string
+	Labels   map[string]string
+	Shared   bool
+}
+
+func (o Options) serverOptions() client.ContainerCreateOptions {
+	if o.Password == "" {
+		o.Password = rand.Text()
+	}
+
 	port := postgresPort()
-	return client.ContainerCreateOptions{
+	opts := client.ContainerCreateOptions{
+		Name: o.Name,
 		Config: &container.Config{
-			Env:          []string{"POSTGRES_PASSWORD=" + rand.Text()},
+			Env:          []string{"POSTGRES_PASSWORD=" + o.Password},
+			Labels:       o.Labels,
 			ExposedPorts: network.PortSet{port: {}},
 		},
 		HostConfig: &container.HostConfig{
-			AutoRemove:   true,
+			AutoRemove:   o.Shared,
 			PortBindings: network.PortMap{port: {{HostIP: netip.MustParseAddr("127.0.0.1")}}},
 		},
 	}
+	if o.Volume != "" {
+		opts.HostConfig.Mounts = []mount.Mount{{Type: mount.TypeVolume, Source: o.Volume, Target: "/var/lib/postgresql"}}
+	}
+	return opts
 }

@@ -1,6 +1,8 @@
 package postgres
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/ayush0624/monorepo/common/go/postgres/db"
@@ -19,7 +21,15 @@ func New(t testing.TB) *db.Database {
 	if err != nil {
 		t.Fatal(err)
 	}
-	database, err := runtime.NewDatabase(t.Context())
+	name := fmt.Sprintf("monorepo-postgres-test-%.12s", strings.TrimPrefix(runtime.containers.ImageID(), "sha256:"))
+	server, err := runtime.Start(t.Context(), Options{
+		Name: name, Shared: true,
+		Labels: map[string]string{"monorepo.postgres.test": "true"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	database, err := db.Create(t.Context(), server.endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}

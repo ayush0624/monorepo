@@ -60,6 +60,7 @@ func (s *PostgresSuite) TestLoadPinnedPostgresImage() {
 	image, err := engine.ImageInspect(ctx, "monorepo/postgres:dev")
 	s.Require().NoError(err)
 	s.Equal(packaged.ImageID(), image.ID)
+	s.Contains(image.Config.Env, "PG_MAJOR="+MajorVersion)
 }
 
 func (s *PostgresSuite) TestReadinessRejectsInvalidCredentials() {
@@ -79,7 +80,7 @@ func (s *PostgresSuite) TestDedicatedServerIsRemovedOnClose() {
 	runtime, err := NewLocalRuntime(engine)
 	s.Require().NoError(err)
 	ctx := s.T().Context()
-	server, err := runtime.Start(ctx)
+	server, err := runtime.Start(ctx, Options{})
 	s.Require().NoError(err)
 	s.Require().NoError(server.Close())
 	_, err = engine.ContainerInspect(ctx, server.id, client.ContainerInspectOptions{})
