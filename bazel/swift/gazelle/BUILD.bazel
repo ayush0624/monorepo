@@ -1,16 +1,21 @@
 load("@rules_go//go:def.bzl", "go_library", "go_test")
 
+# gazelle:data :gazelle @swift_deps_info//:swift_deps_index
+
 go_library(
     name = "gazelle",
     srcs = [
         "application.go",
         "language.go",
+        "packages.go",
         "rules.go",
     ],
+    data = ["@swift_deps_info//:swift_deps_index"],
     importpath = "github.com/ayush0624/monorepo/bazel/swift/gazelle",
     visibility = ["//visibility:public"],
     deps = [
         "//bazel/swift/gazelle/project",
+        "//common/go/runfiles",
         "@gazelle//config",
         "@gazelle//label",
         "@gazelle//language",

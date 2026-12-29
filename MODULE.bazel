@@ -74,7 +74,7 @@ single_version_override(
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
 
 # Download a suitable Go SDK.
-go_sdk.download(version = "1.24.12")
+go_sdk.download(version = "1.27.0")
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
@@ -106,3 +106,13 @@ use_repo(oci, "postgres", "postgres_linux_arm64_v8")
 
 binaries = use_extension("//bazel:binaries.bzl", "binaries")
 use_repo(binaries, "git_spice")
+
+bazel_dep(name = "rules_swift_package_manager", version = "1.26.0")
+
+swift_deps = use_extension("@rules_swift_package_manager//:extensions.bzl", "swift_deps")
+swift_deps.from_package(
+    declare_swift_deps_info = True,
+    resolved = "//bazel/swift:Package.resolved",
+    swift = "//bazel/swift:Package.swift",
+)
+use_repo(swift_deps, "swift_deps_info", "swift_package", "swiftpkg_async_http_client", "swiftpkg_postgres_nio")

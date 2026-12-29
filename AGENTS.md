@@ -64,3 +64,9 @@ Put reusable libraries in `common/<language>/<package>/`. Keep build rules and b
 - Keep tests in the package that owns the behavior. Give each package its own tests and avoid duplicating coverage across packages.
 - Test library behavior with individually named tests. Prefer Testify suites with `SetupTest` and mark helpers with `t.Helper()`. No `main_test.go`, table-driven tests, or matrix tests.
 - For dependency changes, import the package, run `go get` for it, then `go mod tidy`, `bazel mod tidy`, and autofix.
+
+## Swift
+
+- Put shared Swift files directly in `common/swift/<Module>/` and each `*Tests.swift` suite in `<Module>/Tests/`. Use unique module names. Gazelle marks libraries ending in `Testing` as test-only.
+- Declare direct SwiftPM dependencies in `bazel/swift/Package.swift`. From the repository root, run `bazel run @swift_package//:resolve`, then `bazel mod tidy` and `bazel run //:autofix`. Include `Package.resolved`, the Bazel module and lockfile changes, and generated BUILD changes together.
+- Import modules in Swift. Gazelle resolves local libraries, BazelRunfiles, and direct SwiftPM products automatically. Use `# gazelle:resolve swift MODULE LABEL` only to disambiguate products. Keep shared XCTest settings in `bazel/swift/defs.bzl`.

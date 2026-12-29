@@ -6,6 +6,8 @@ uses these conventions.
 - Each directory with production Swift files defines one module named after
   the directory. Use unique Swift module names. Imports of local modules
   become dependencies. SwiftUI modules target macOS.
+- Put shared sources directly in `common/swift/<Module>/` and tests in
+  `common/swift/<Module>/Tests/`. A library ending in `Testing` is test-only.
 - Each `*Tests.swift` file defines a separate `swift_test`. Keep tests of
   portable code independent of SwiftUI so they run on Linux and macOS.
 - For a macOS app, export `resources/Info.plist` from its resources package.
@@ -19,6 +21,31 @@ On macOS use the selected Xcode and run
 do not fetch the cross-compilation SDK. Use `ibazel run //projects/budget_app:BudgetApp`
 to rebuild and relaunch on source changes. On Linux, `bazel test --config=ci //...`
 filters out targets tagged `macos-bundle` before Apple toolchain resolution.
+
+## Swift dependencies
+
+Declare direct packages in [Package.swift](Package.swift). From the repository
+root, resolve SwiftPM versions outside the source tree and refresh Bazel.
+
+```sh
+bazel run @swift_package//:resolve
+bazel mod tidy
+bazel run //:autofix
+bazel test //common/swift/...
+```
+
+Use `bazel run @swift_package//:update -- PACKAGE` only when upgrading a
+specific dependency. The resolve target keeps compatible pins.
+
+Review `Package.resolved`, `MODULE.bazel`, `MODULE.bazel.lock`, and generated
+BUILD files together. If a direct dependency changes but all pins stay the
+same, check that SwiftPM refreshed the manifest hash in `Package.resolved`.
+Bazel uses that lockfile to refresh the direct dependency index.
+
+Gazelle resolves local imports, `BazelRunfiles`, and SwiftPM library products
+from the generated index. When several products export a module, prefer the
+same-named product. To resolve an ambiguity, put
+`# gazelle:resolve swift MODULE LABEL` below the loads in the consuming package.
 
 ## Cross-compiling from Linux
 

@@ -27,7 +27,7 @@ func ReadPackage(dir fs.FS, name string, files []string) (Package, error) {
 	pkg := Package{Library: Module{Name: name}}
 	for _, file := range files {
 		stem, ok := strings.CutSuffix(file, ".swift")
-		if !ok {
+		if !ok || file == "Package.swift" {
 			continue
 		}
 		data, err := fs.ReadFile(dir, file)
