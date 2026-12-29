@@ -37,7 +37,7 @@ class Runtime:
             except APIError as error:
                 if error.status_code != 409:
                     raise
-                container = self._client.containers.get(name)
+                container = self._wait_for_container(name)
 
         if (
             container.attrs["Image"] != self.image_id
@@ -55,6 +55,19 @@ class Runtime:
             time.sleep(0.1)
             container.reload()
         return container
+
+    def _wait_for_container(self, name: str) -> Container:
+        # Docker can reserve the name before the winning create is inspectable.
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                return self._client.containers.get(name)
+            except NotFound:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"Waiting for Docker to publish {name}"
+                    ) from None
+                time.sleep(0.1)
 
     def _create(
         self, name: str, labels: dict[str, str], environment: dict[str, str], port: str
