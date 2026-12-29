@@ -1,0 +1,37 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+# gazelle:go_data :postgres //bazel/postgres/image:tarball
+
+go_library(
+    name = "postgres",
+    srcs = [
+        "postgres.go",
+        "runtime.go",
+        "testing.go",
+    ],
+    data = ["//bazel/postgres/image:tarball"],
+    importpath = "github.com/ayush0624/monorepo/common/go/postgres",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/go/docker",
+        "//common/go/docker/loader",
+        "//common/go/postgres/db",
+        "@com_github_lib_pq//:pq",
+        "@com_github_moby_moby_api//types/container",
+        "@com_github_moby_moby_api//types/network",
+        "@com_github_moby_moby_client//:client",
+    ],
+)
+
+go_test(
+    name = "postgres_test",
+    srcs = ["postgres_test.go"],
+    embed = [":postgres"],
+    deps = [
+        "//common/go/docker/loader",
+        "@com_github_containerd_errdefs//:errdefs",
+        "@com_github_moby_moby_client//:client",
+        "@com_github_stretchr_testify//require",
+        "@com_github_stretchr_testify//suite",
+    ],
+)

@@ -1,0 +1,21 @@
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+
+# Keep the layout in the main repository so oci_load can resolve its runfiles.
+oci_image(
+    name = "image",
+    base = "@postgres",
+)
+
+oci_load(
+    name = "load",
+    image = ":image",
+    repo_tags = ["monorepo/postgres:dev"],
+    visibility = ["//:__subpackages__"],
+)
+
+filegroup(
+    name = "tarball",
+    srcs = [":load"],
+    output_group = "tarball",
+    visibility = ["//:__subpackages__"],
+)

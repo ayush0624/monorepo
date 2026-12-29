@@ -1,0 +1,19 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "db",
+    srcs = ["database.go"],
+    importpath = "github.com/ayush0624/monorepo/common/go/postgres/db",
+    visibility = ["//visibility:public"],
+    deps = ["@com_github_lib_pq//:pq"],
+)
+
+go_test(
+    name = "db_test",
+    srcs = ["database_test.go"],
+    deps = [
+        ":db",
+        "//common/go/postgres",
+        "@com_github_stretchr_testify//require",
+    ],
+)

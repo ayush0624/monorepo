@@ -1,0 +1,20 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "loader",
+    srcs = ["loader.go"],
+    importpath = "github.com/ayush0624/monorepo/common/go/docker/loader",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/go/runfiles",
+        "@com_github_moby_moby_client//:client",
+        "@com_github_moby_moby_client//pkg/jsonmessage",
+    ],
+)
+
+go_test(
+    name = "loader_test",
+    srcs = ["loader_test.go"],
+    embed = [":loader"],
+    deps = ["@com_github_stretchr_testify//require"],
+)
