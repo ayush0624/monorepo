@@ -1,0 +1,18 @@
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+
+# gazelle:data :Postgres //bazel/postgres/image:tarball //bazel/postgres/image:image_id
+
+swift_library(
+    name = "Postgres",
+    srcs = ["Server.swift"],
+    data = [
+        "//bazel/postgres/image:image_id",
+        "//bazel/postgres/image:tarball",
+    ],
+    module_name = "Postgres",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/swift/Docker",
+        "@build_bazel_rules_swift//swift/runfiles",
+    ],
+)

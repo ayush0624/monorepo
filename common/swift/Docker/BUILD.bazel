@@ -1,0 +1,9 @@
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+
+swift_library(
+    name = "Docker",
+    srcs = ["Engine.swift"],
+    module_name = "Docker",
+    visibility = ["//visibility:public"],
+    deps = ["@swiftpkg_async_http_client//:AsyncHTTPClient"],
+)
