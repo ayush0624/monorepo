@@ -2,10 +2,10 @@ load("@rules_python//python:defs.bzl", "py_library")
 
 py_library(
     name = "docker",
-    srcs = [
-        "loader.py",
-        "runtime.py",
-    ],
+    srcs = ["runtime.py"],
     visibility = ["//:__subpackages__"],
-    deps = ["@pypi//docker"],
+    deps = [
+        "//common/python/docker/loader",
+        "@pypi//docker",
+    ],
 )

@@ -3,7 +3,7 @@ import json
 import tarfile
 from pathlib import Path
 
-from common.python.docker.loader import ImageLoader
+from common.python.docker.loader.image import ImageLoader
 from common.python.testing.base import TestCase
 
 

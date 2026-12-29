@@ -7,7 +7,6 @@ go_library(
     srcs = [
         "postgres.go",
         "runtime.go",
-        "testing.go",
     ],
     data = ["//bazel/postgres/image:tarball"],
     importpath = "github.com/ayush0624/monorepo/common/go/postgres",
@@ -32,7 +31,6 @@ go_test(
         "//common/go/docker/loader",
         "@com_github_containerd_errdefs//:errdefs",
         "@com_github_moby_moby_client//:client",
-        "@com_github_stretchr_testify//require",
         "@com_github_stretchr_testify//suite",
     ],
 )

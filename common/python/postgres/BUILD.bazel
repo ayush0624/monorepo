@@ -1,0 +1,15 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+py_library(
+    name = "postgres",
+    srcs = ["runtime.py"],
+    data = ["//bazel/postgres/image:tarball"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//common/python/docker",
+        "//common/python/docker/loader",
+        "//common/python/runfiles",
+        "@pypi//docker",
+        "@pypi//psycopg2_binary",
+    ],
+)

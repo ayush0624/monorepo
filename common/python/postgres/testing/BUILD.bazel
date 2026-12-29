@@ -4,17 +4,11 @@ package(default_testonly = True)
 
 py_library(
     name = "testing",
-    srcs = [
-        "db.py",
-        "loader.py",
-        "runtime.py",
-    ],
-    data = ["//bazel/postgres/image:tarball"],
+    srcs = ["loader.py"],
     visibility = ["//:__subpackages__"],
     deps = [
-        "//common/python/docker",
-        "//common/python/runfiles",
+        "//common/python/postgres",
+        "//common/python/postgres/db",
         "@pypi//docker",
-        "@pypi//psycopg2_binary",
     ],
 )

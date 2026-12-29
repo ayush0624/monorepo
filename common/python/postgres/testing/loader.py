@@ -5,22 +5,14 @@ from contextlib import closing, contextmanager
 
 import docker
 
-from common.python.docker.loader import ImageLoader
-from common.python.docker.runtime import Runtime
-from common.python.postgres.testing.db import database
-from common.python.postgres.testing.runtime import Postgres
-from common.python.runfiles import runfiles
+from common.python.postgres.db.database import database
+from common.python.postgres.runtime import Postgres
 
 
 @contextmanager
 def postgres_database() -> Iterator[str]:
-    """Yield a fresh database URL and drop the database on exit."""
-    image = ImageLoader(runfiles.path("monorepo/bazel/postgres/image/load/tarball.tar"))
+    """Yield a fresh database on the same test server as Go."""
     with closing(docker.from_env()) as client:
-        server = Postgres(Runtime(client, image))
-        endpoint = server.endpoint()
-        with (
-            closing(server.connect(endpoint)) as admin,
-            database(admin, endpoint) as url,
-        ):
-            yield url
+        endpoint = Postgres.local(client).shared("test")
+    with database(endpoint) as url:
+        yield url

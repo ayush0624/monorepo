@@ -13,7 +13,7 @@ import (
 	"github.com/lib/pq"
 )
 
-// Database is a single test's database on the shared test server.
+// Database is a disposable database on an existing server.
 type Database struct {
 	endpoint url.URL
 	admin    *sql.DB
@@ -27,12 +27,12 @@ func Create(ctx context.Context, endpoint url.URL) (*Database, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Avoid holding a second connection open throughout every parallel test.
+	// Release the admin connection while the caller uses the database.
 	admin.SetMaxIdleConns(0)
-	name := "test_" + strings.ToLower(rand.Text())
+	name := "tmp_" + strings.ToLower(rand.Text())
 	if _, err := admin.ExecContext(ctx, "CREATE DATABASE "+pq.QuoteIdentifier(name)); err != nil {
 		admin.Close()
-		return nil, fmt.Errorf("create test database: %w", err)
+		return nil, fmt.Errorf("create temporary database: %w", err)
 	}
 	endpoint.Path = "/" + name
 	return &Database{endpoint: endpoint, admin: admin}, nil

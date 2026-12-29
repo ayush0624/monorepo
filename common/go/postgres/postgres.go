@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ayush0624/monorepo/common/go/postgres/db"
 	"github.com/lib/pq"
 	"github.com/moby/moby/api/types/container"
 )
@@ -29,6 +30,24 @@ func (i *Instance) Close() error {
 		return nil
 	}
 	return i.containers.Remove(i.id)
+}
+
+// CreateDatabase creates a disposable database on this instance.
+func (i *Instance) CreateDatabase(ctx context.Context) (*db.Database, error) {
+	return db.Create(ctx, i.endpoint)
+}
+
+// Shared reuses one container per purpose and pinned image.
+func (r *Runtime) Shared(ctx context.Context, purpose string) (*Instance, error) {
+	if purpose == "" {
+		return nil, errors.New("a shared Postgres server requires a purpose")
+	}
+	digest := strings.TrimPrefix(r.containers.ImageID(), "sha256:")
+	return r.Start(ctx, Options{
+		Name:   fmt.Sprintf("monorepo-postgres-%s-%.12s", purpose, digest),
+		Shared: true,
+		Labels: map[string]string{"monorepo.postgres." + purpose: "true"},
+	})
 }
 
 // Start waits for an authenticated connection before returning.

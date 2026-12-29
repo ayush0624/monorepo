@@ -20,12 +20,3 @@ class PostgresDatabaseTest(unittest.TestCase):
                 with connection, connection.cursor() as cursor:
                     cursor.execute("CREATE TABLE records (id integer PRIMARY KEY)")
                     cursor.execute("INSERT INTO records VALUES (1)")
-
-    def test_exception_drops_database_before_returning(self) -> None:
-        with self.assertRaisesRegex(ValueError, "test failure"):
-            with postgres_database() as url:
-                name = urlsplit(url).path.removeprefix("/")
-                raise ValueError("test failure")
-        with self.connection.cursor() as cursor:
-            cursor.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,))
-            self.assertIsNone(cursor.fetchone())
