@@ -6,7 +6,9 @@ Bazel uses the shared BuildBuddy cache by default. Set `BUILDBUDDY_API_KEY` in y
 
 CI uploads only from `master` through the protected `buildbuddy-write` environment. Same-repository PRs use a read-only key. Forks and jobs without keys use only the runner cache.
 
-CI runs `bazel test --config=ci -- //... -//projects/budget_app/...` on ARM64 Linux. Swift and shared build changes also run `bazel test --config=ci //projects/budget_app/...` on macOS. Check `.bazelrc` and `MODULE.bazel` for current flags and versions.
+CI runs `bazel test --config=ci //...` on ARM64 Ubuntu with Clang and Swift. Gazelle tags macOS apps with `macos-bundle` so the CI config can skip them before Apple toolchain resolution. The native Swift tests cover models and storage. Regular CI does not compile the SwiftUI app.
+
+To cross-compile the app, dispatch Bazel CI on `master` with `build_budget_app` enabled. Use a dedicated self-hosted Linux runner on Apple hardware labeled `apple-hardware`, with Bazelisk available as `bazel` and a private SDK archive at `/opt/apple-sdks/apple-sdks-27.2.tar.gz`. Restrict runner access to the trusted workflow on `master`. This job disables BuildBuddy and keeps the SDK and build outputs on the runner. It cannot run macOS binaries.
 
 ## Homebrew and external binaries
 

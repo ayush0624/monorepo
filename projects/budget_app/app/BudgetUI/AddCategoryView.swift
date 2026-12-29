@@ -1,10 +1,11 @@
+import BudgetCore
 import SwiftUI
 
 struct AddCategoryView: View {
     @Environment(\.presentationMode) var presentationMode
     @ObservedObject var dataStore: DataStore
     @State private var categoryName: String = ""
-    
+
     var body: some View {
         VStack {
             Form {
@@ -15,7 +16,7 @@ struct AddCategoryView: View {
                 }
             }
             .padding()
-            
+
             HStack {
                 Button("Cancel") {
                     presentationMode.wrappedValue.dismiss()
@@ -31,7 +32,7 @@ struct AddCategoryView: View {
         .frame(minWidth: 300, minHeight: 200)
         .navigationTitle("Add Category") // This can help if you use a NavigationView in a container
     }
-    
+
     private func addCategory() {
         let newCategory = Category(name: categoryName.trimmingCharacters(in: .whitespaces))
         do {

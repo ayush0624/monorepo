@@ -1,8 +1,11 @@
-load("//bazel/swift:macros.bzl", "macos_swift_app")
+load("@build_bazel_rules_apple//apple:macos.bzl", "macos_application")
 
-macos_swift_app(
+macos_application(
     name = "BudgetApp",
-    srcs = ["//projects/budget_app/app:src"],
-    infoplist = ["//projects/budget_app/resources:Info.plist"],
+    bundle_id = "com.example.BudgetApp",
+    infoplists = ["//projects/budget_app/resources:Info.plist"],
     minimum_os_version = "13.0",
+    tags = ["macos-bundle"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = ["//projects/budget_app/app/BudgetUI"],
 )

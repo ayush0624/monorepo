@@ -1,16 +1,17 @@
+import BudgetCore
 import SwiftUI
 
-struct ReportsView: View {
+struct TransactionsView: View {
     @ObservedObject var dataStore: DataStore
 
     var body: some View {
         VStack {
-            Text("Reports")
+            Text("Transactions")
                 .font(.largeTitle)
-            // Placeholder for reports
-            Text("Report charts will go here.")
+            // Placeholder for transaction list
+            Text("Transactions will go here.")
                 .padding()
         }
         .padding()
     }
-} 
+}

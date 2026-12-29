@@ -24,37 +24,44 @@ Budget App is a desktop application that helps you track your expenses, categori
 
 ### Project Structure
 
-- `app/`: Contains the application source code
-  - `Models/`: Data models (Transaction, Category)
-  - `Views/`: SwiftUI views
-  - `Storage/`: Data persistence logic
-- `resources/`: Application resources and configuration
-- `tests/`: Unit tests
+- `app/BudgetCore/` contains the portable models and JSON store.
+- `app/BudgetUI/` contains the SwiftUI views and macOS entry point.
+- `resources/Info.plist` supplies the bundle metadata used by Gazelle.
+- `tests/` contains the native macOS and Linux tests.
 
 ## Development
 
-### Prerequisites
+Use Bazelisk from the repository root. Run `bazel run //:autofix` after
+changing source files, imports, or app metadata. See the
+[Swift build guide](../../bazel/swift/README.md) for cross-compilation.
 
-- Xcode 14.0+
-- Bazel 6.0+
+### Run on macOS
 
-### Building the App
-
-To build the application using Bazel:
+Use the native launcher supplied by `rules_apple`. Run once with Bazel or
+watch the app with [iBazel](https://github.com/bazelbuild/bazel-watcher).
 
 ```bash
-bazel build //projects/budget_app:BudgetApp
+bazel run //projects/budget_app:BudgetApp
+ibazel run //projects/budget_app:BudgetApp
 ```
 
+iBazel rebuilds and restarts the app after source changes. In-memory state
+resets on restart. Press Ctrl+C to stop the app and watcher. The app uses
+your local `~/.budget` data. It does not require a Postgres server.
 
-### Running Tests
+### Test and build
 
-To run the unit tests:
+Run the storage tests on Linux with Clang and Swift, or on macOS with Xcode.
 
 ```bash
 bazel test //projects/budget_app/tests:DataStoreTests
 ```
 
+Build the application on macOS with Xcode.
+
+```bash
+bazel build //projects/budget_app:BudgetApp
+```
 
 ## Implementation Details
 

@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "directives",
+    srcs = ["directives.go"],
+    importpath = "github.com/ayush0624/monorepo/bazel/homebrew/gazelle/internal/directives",
+    visibility = ["//bazel/homebrew/gazelle:__subpackages__"],
+    deps = [
+        "@gazelle//label",
+        "@gazelle//rule",
+    ],
+)
+
+go_test(
+    name = "directives_test",
+    srcs = ["directives_test.go"],
+    embed = [":directives"],
+    deps = [
+        "@com_github_stretchr_testify//suite",
+        "@gazelle//rule",
+    ],
+)

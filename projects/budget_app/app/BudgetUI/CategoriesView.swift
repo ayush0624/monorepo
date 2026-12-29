@@ -1,3 +1,5 @@
+import BudgetCore
+import struct BudgetCore.Category
 import SwiftUI
 
 struct CategoryRow: View {
@@ -6,10 +8,10 @@ struct CategoryRow: View {
     let onDelete: (Category) -> Void
      /// Called when the row is tapped for editing
     let onEdit: (Category) -> Void
-    
+
     @State private var isHovering = false
     @State private var showDeleteConfirmation = false
-    
+
     var body: some View {
         HStack {
             Text(category.name)
@@ -75,7 +77,7 @@ struct CategoriesView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            
+
             Button("Add Category") {
                 // Set selectedCategory to nil so the detail view works in add mode
                 selectedCategory = nil
@@ -121,7 +123,7 @@ struct CategoryDetailView: View {
     let onComplete: () -> Void
 
     @State private var categoryName: String = ""
-    
+
     var body: some View {
         VStack {
             Form {
@@ -132,7 +134,7 @@ struct CategoryDetailView: View {
                 }
             }
             .padding()
-            
+
             HStack {
                 Button("Cancel") {
                     presentationMode.wrappedValue.dismiss()
@@ -155,7 +157,7 @@ struct CategoryDetailView: View {
             }
         }
     }
-    
+
     private func saveCategory() {
         let trimmedName = categoryName.trimmingCharacters(in: .whitespaces)
         if let category = categoryToEdit {

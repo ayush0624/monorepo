@@ -5,6 +5,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      build_budget_app:
+        description: Cross-compile BudgetApp on the self-hosted Linux runner (master only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,36 +19,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    outputs:
-      swift: ${{ steps.paths.outputs.swift }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - id: paths
-        name: Check Swift inputs
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # Compare the checked-out PR merge or push against its base.
-          # Run both jobs for manual dispatches and unavailable baselines.
-          swift=true
-          if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- \
-              projects/budget_app/ bazel/swift/ bazel/buildbuddy/auth.py bazel/BUILD.bazel bazel/lint.bzl \
-              BUILD.bazel MODULE.bazel MODULE.bazel.lock WORKSPACE WORKSPACE.bazel \
-              .bazelrc .bazelversion .bazelignore .github/workflows/ci.yml; then
-            swift=false
-          fi
-          echo "swift=$swift" >> "$GITHUB_OUTPUT"
-
   linux:
-    name: Python and Go
+    name: Python, Go and Swift
     # The Postgres OCI targets use an ARM64-only base image.
-    environment: &cache_environment
+    environment:
       name: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && 'buildbuddy-write' || 'ci' }}
       deployment: false
     runs-on: ubuntu-24.04-arm
@@ -60,9 +39,10 @@ jobs:
           external-cache: true
           repository-cache: true
 
-      - &test
-        name: Build and test
+      - name: Build and test
         env:
+          CC: clang
+          CXX: clang++
           WRITE_KEY: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && secrets.BUILDBUDDY_WRITE_KEY || '' }}
           READ_KEY: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && secrets.BUILDBUDDY_READ_KEY || '' }}
         shell: bash
@@ -80,29 +60,20 @@ jobs:
             flags+=(--config=no-buildbuddy)
           fi
           unset WRITE_KEY READ_KEY
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            bazel test "${flags[@]}" //projects/budget_app/...
-          else
-            bazel test "${flags[@]}" -- //... -//projects/budget_app/...
-          fi
+          swiftc --version
+          bazel test "${flags[@]}" //...
 
-  swift:
-    name: test-and-build (macos)
-    needs: changes
-    if: needs.changes.outputs.swift == 'true'
-    environment: *cache_environment
-    runs-on: macos-latest
-    timeout-minutes: 30
+  applecross:
+    name: Cross-compile BudgetApp
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.build_budget_app
+    runs-on: [self-hosted, linux, apple-hardware]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: true
-          external-cache: true
-          repository-cache: true
-
-      - *test
+      - name: Build the macOS app with the runner's private SDK
+        run: |
+          test -r /opt/apple-sdks/apple-sdks-27.2.tar.gz
+          bazel build --config=applecross --config=no-buildbuddy --distdir=/opt/apple-sdks //projects/budget_app:BudgetApp

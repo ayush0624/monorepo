@@ -11,4 +11,4 @@ struct BudgetApp: App {
 
 #Preview {
     ContentView()
-} 
+}

@@ -2,6 +2,12 @@ load("@gazelle//:def.bzl", "gazelle", "gazelle_binary")
 load("@rules_multirun//:defs.bzl", "multirun")
 load("@rules_uv//uv:venv.bzl", "create_venv", "sync_venv")
 
+# gazelle:prefix github.com/ayush0624/monorepo
+# gazelle:python_extension enabled
+# gazelle:python_root
+# gazelle:python_manifest_file_name bazel/python/gazelle_python.yaml
+# gazelle:map_kind py_test pytest_test //bazel/python:defs.bzl
+
 exports_files([
     ".ruff.toml",
     "alembic.ini",
@@ -14,15 +20,11 @@ gazelle_binary(
         "@gazelle//language/proto",
         "@gazelle//language/go",
         "//bazel/homebrew/gazelle",
+        "//bazel/swift/gazelle",
         "@rules_python_gazelle_plugin//python",
     ],
 )
 
-# gazelle:prefix github.com/ayush0624/monorepo
-# gazelle:python_extension enabled
-# gazelle:python_root
-# gazelle:python_manifest_file_name bazel/python/gazelle_python.yaml
-# gazelle:map_kind py_test pytest_test //bazel/python:defs.bzl
 gazelle(
     name = "gazelle",
     gazelle = ":gazelle_bin",
