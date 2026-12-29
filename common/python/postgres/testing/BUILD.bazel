@@ -9,6 +9,8 @@ py_library(
     deps = [
         "//common/python/postgres",
         "//common/python/postgres/db",
+        "//common/python/runfiles",
         "@pypi//docker",
+        "@pypi//psycopg2_binary",
     ],
 )

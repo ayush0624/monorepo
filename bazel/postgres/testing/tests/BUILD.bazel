@@ -1,0 +1,13 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+# gazelle:data :test_upgrade //bazel/postgres/testing:database
+
+pytest_test(
+    name = "test_upgrade",
+    srcs = ["test_upgrade.py"],
+    data = ["//bazel/postgres/testing:database"],
+    deps = [
+        "//common/python/postgres/testing",
+        "//common/python/runfiles",
+    ],
+)

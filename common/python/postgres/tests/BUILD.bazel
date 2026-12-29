@@ -1,15 +1,6 @@
 load("//bazel/python:defs.bzl", "pytest_test")
 
 pytest_test(
-    name = "test_loader",
-    srcs = ["test_loader.py"],
-    deps = [
-        "//common/python/postgres/testing",
-        "@pypi//psycopg2_binary",
-    ],
-)
-
-pytest_test(
     name = "test_runtime",
     srcs = ["test_runtime.py"],
     deps = [

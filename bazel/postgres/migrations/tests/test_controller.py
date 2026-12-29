@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from bazel.postgres.migrations import errors
 from bazel.postgres.migrations.controller import MigrationController
 from bazel.postgres.migrations.testing import revisions
-from common.python.postgres.testing.loader import postgres_database
+from common.python.postgres.testing.loader import Database
 
 
 class MigrationControllerTest(unittest.TestCase):
@@ -23,9 +23,10 @@ class MigrationControllerTest(unittest.TestCase):
         self.history = [self.revision, revisions.add_note()]
 
     def open_connection(self) -> sa.Connection:
-        url = self.enterContext(postgres_database())
+        db = Database()
+        self.addCleanup(db.close)
         engine = sa.create_engine(
-            sa.make_url(url).set(drivername="postgresql+psycopg2"), module=psycopg2
+            sa.make_url(db.url).set(drivername="postgresql+psycopg2"), module=psycopg2
         )
         self.addCleanup(engine.dispose)
         return self.enterContext(engine.connect())
