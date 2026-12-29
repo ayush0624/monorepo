@@ -58,6 +58,7 @@ public final class NativeBridge {
     public native boolean nativeServerAudioConfigure(long handle, int cushionMs, int percentile,
             int bufferFrames, boolean softwareAlac, boolean softwareAac, boolean realtime,
             boolean lowLatency, boolean benchmark);
+    public native boolean nativeServerAudioDebug(long handle, java.nio.ByteBuffer buffer);
     public native boolean nativeServerAudioStart(long handle);
     public native void nativeServerAudioStop(long handle);
     public native void nativeServerAudioSetClientGain(long handle, float gain);

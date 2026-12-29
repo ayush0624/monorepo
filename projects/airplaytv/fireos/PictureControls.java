@@ -17,7 +17,6 @@ final class PictureControls {
     private final TextView panel;
     private final View border;
     private int width, height, percent;
-    private boolean fast;
 
     PictureControls(FrameLayout root, SurfaceView video, SharedPreferences settings) {
         this.root = root;
@@ -51,10 +50,7 @@ final class PictureControls {
 
     private void restore() {
         percent = settings.getInt("picturePercent", 100);
-        fast = settings.getBoolean("fastPoll", false);
     }
-
-    boolean fast() { return fast; }
 
     void size(int width, int height) {
         this.width = width;
@@ -77,16 +73,15 @@ final class PictureControls {
         }
     }
 
-    void cancel(Receiver receiver) {
+    void cancel() {
         if (panel.getVisibility() != View.VISIBLE) return;
         restore();
-        if (receiver != null) receiver.setFastPolling(fast);
         layout();
         panel.setVisibility(View.GONE);
         border.setVisibility(View.GONE);
     }
 
-    boolean handle(int key, KeyEvent event, Receiver receiver) {
+    boolean handle(int key, KeyEvent event) {
         boolean select = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         if (panel.getVisibility() != View.VISIBLE) {
             if (!select) return false;
@@ -95,20 +90,16 @@ final class PictureControls {
             border.setVisibility(View.VISIBLE);
         } else if (select || key == KeyEvent.KEYCODE_BACK) {
             if (event.getRepeatCount() != 0) return true;
-            if (select) settings.edit().putInt("picturePercent", percent).putBoolean("fastPoll", fast).apply();
-            cancel(receiver);
+            if (select) settings.edit().putInt("picturePercent", percent).apply();
+            cancel();
             return true;
         } else if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
             percent = Math.max(80, Math.min(100, percent + (key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1)));
             layout();
-        } else if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
-            fast = key == KeyEvent.KEYCODE_DPAD_UP;
-            receiver.setFastPolling(fast);
         } else {
             return false;
         }
-        panel.setText("←   Picture size   " + percent + "%   →\n"
-                + "↑   Timing   ↓      " + (fast ? "Fast" : "Standard")
+        panel.setText("←   Picture size   " + percent + "%   →"
                 + "\nSelect to save     Back to cancel");
         return true;
     }

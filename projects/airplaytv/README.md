@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.4 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.5 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -32,11 +32,14 @@ While mirroring, press **Select** on the Fire TV remote to open picture controls
   **Right** enlarges the picture. Keep the largest size that fits, ideally 100%
   with TV overscan disabled. The adjustment keeps the aspect ratio and does
   not change the negotiated stream resolution.
-- **Up** previews Fast timing. **Down** restores Standard (the 0.4.3 schedule).
-  Fast checks for decoded output more frequently for the first 16 ms after input.
-  It may use more CPU. Compare identical scrolling for 20 seconds in each mode.
-- **Select** saves both settings on this stick. **Back** cancels the preview.
-  Reconnect and verify the size is retained. Check sound and lip sync in both modes.
+- **Select** saves the picture size on this stick. **Back** cancels the preview.
+  Reconnect and verify the size is retained. Fast timing is always enabled.
+
+For lip sync, play a talking-head video for 15 seconds. Pause for 10 seconds,
+resume and compare with the opening segment. Repeat with a short pause, then
+disconnect and confirm sound stops. While mirroring, the receiver keeps audio
+output open across pauses. AirPlayTV logs software buffer levels at pause,
+resume and shortly after playback starts. These do not measure speaker latency.
 
 MirrorDecoder logs mean and maximum receiver processing time in microseconds
 from input handling through surface submission, matched by frame timestamp.

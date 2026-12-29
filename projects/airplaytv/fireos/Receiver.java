@@ -14,6 +14,8 @@ import android.view.Surface;
 import io.github.jqssun.airplay.bridge.NativeBridge;
 
 import java.io.File;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.security.SecureRandom;
 import java.util.function.IntUnaryOperator;
 
@@ -40,6 +42,9 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private long handle;
     private boolean started;
     private boolean audioStarted;
+    private boolean mirroring;
+    private final ByteBuffer audioStats = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN);
+    private final Runnable checkAudio = () -> logAudio("playing");
     private boolean closed;
     private String name = "AirPlayTV";
     private int connections;
@@ -159,6 +164,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     @Override public void close() {
         if (closed) return;
         closed = true;
+        main.removeCallbacks(checkAudio);
         discovery.close();
         decoder.close();
         if (started) bridge.nativeStop(handle);
@@ -183,6 +189,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         post(() -> {
             if (connections > 0) connections--;
             if (connections == 0) {
+                mirroring = false;
                 stopAudio();
                 decoder.reset();
                 listener.ready(name);
@@ -197,10 +204,15 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
 
     @Override public void onMirrorRunning(boolean running) {
         if (running) {
+            post(() -> mirroring = true);
             decoder.prepare();
         } else {
             decoder.reset();
-            post(() -> listener.ready(name));
+            post(() -> {
+                mirroring = false;
+                stopAudio();
+                listener.ready(name);
+            });
         }
     }
 
@@ -211,32 +223,49 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         post(() -> listener.size((int) width, (int) height));
     }
 
-    void setFastPolling(boolean fast) {
-        decoder.setFastPolling(fast);
-    }
-
     @Override public void onVideoData(byte[] data, long ntpTimeNs, boolean hevc) {
         if (!hevc) decoder.feed(data, ntpTimeNs);
     }
 
     @Override public void onAudioFormat(int codec, int framesPerPacket, boolean usingScreen) {
         post(() -> {
+            boolean reused = audioStarted;
             if (!bridge.nativeServerAudioStart(handle)) {
                 Log.w(TAG, "Could not open audio output");
                 return;
             }
             audioStarted = true;
             bridge.nativeServerAudioFormat(handle, codec, framesPerPacket);
+            logAudio(reused ? "resume" : "start");
+            main.removeCallbacks(checkAudio);
+            main.postDelayed(checkAudio, 1500);
         });
     }
 
+    // First fields of the pinned engine's packed AudioDebugData. No audio samples.
+    private void logAudio(String phase) {
+        if (closed || !audioStarted || !bridge.nativeServerAudioDebug(handle, audioStats)) return;
+        Log.i(TAG, "Audio " + phase + " backlogMs=" + (audioStats.getShort(0) & 0xffff)
+                + " cushionMs=" + (audioStats.getShort(2) & 0xffff)
+                + " trims=" + audioStats.getInt(4) + " drops=" + audioStats.getInt(8)
+                + " underruns=" + audioStats.getInt(16));
+    }
+
     private void stopAudio() {
+        main.removeCallbacks(checkAudio);
         if (audioStarted) bridge.nativeServerAudioStop(handle);
         audioStarted = false;
     }
 
     @Override public void onAudioTeardown() {
-        post(this::stopAudio);
+        // The Mac tears down just the audio stream on pause. Let the native
+        // output drain and stay open until the screen session ends. Reopening
+        // it on each resume would flush and prime the output from scratch.
+        post(() -> {
+            main.removeCallbacks(checkAudio);
+            if (mirroring) logAudio("pause");
+            else stopAudio();
+        });
     }
 
     @Override public float onClientVolumeQuery() {

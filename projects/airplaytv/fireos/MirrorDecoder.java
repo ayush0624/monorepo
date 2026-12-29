@@ -30,21 +30,14 @@ final class MirrorDecoder implements AutoCloseable {
     private boolean closed;
     private int generation;
     private long started, received, decoded, presented, lastInput;
-    private boolean fastPolling;
     private final long[] inputPts = new long[64];
     private final long[] inputTimes = new long[64];
     private long samples, totalNs, maxNs;
 
-    synchronized void setFastPolling(boolean enabled) {
-        if (fastPolling == enabled) return;
-        if (samples > 0) logStats();
-        fastPolling = enabled;
-    }
-
     // Check more often in the first half of a 60 Hz interval, then back off
-    // while the sender is idle. Standard keeps the original 4 ms schedule.
-    static int pollDelay(boolean fast, long ageMs) {
-        if (!fast || ageMs >= 16) return 4;
+    // while the sender is idle.
+    static int pollDelay(long ageMs) {
+        if (ageMs >= 16) return 4;
         return ageMs < 8 ? 1 : 2;
     }
 
@@ -114,7 +107,7 @@ final class MirrorDecoder implements AutoCloseable {
             // A static desktop can stop sending before the final output is ready.
             lastInput = SystemClock.uptimeMillis();
             output.removeCallbacks(drainTail);
-            if (decoded < received) output.postDelayed(drainTail, pollDelay(fastPolling, 0));
+            if (decoded < received) output.postDelayed(drainTail, pollDelay(0));
         } catch (IOException | RuntimeException error) {
             fail(error);
         }
@@ -151,7 +144,7 @@ final class MirrorDecoder implements AutoCloseable {
             // monitor from MediaCodec, which holds a listener lock on Android 7.
             long age = SystemClock.uptimeMillis() - lastInput;
             if (decoded < received && age < 150) {
-                output.postDelayed(drainTail, pollDelay(fastPolling, age));
+                output.postDelayed(drainTail, pollDelay(age));
             }
         } catch (RuntimeException error) {
             fail(error);
@@ -204,7 +197,7 @@ final class MirrorDecoder implements AutoCloseable {
         long elapsed = SystemClock.elapsedRealtime() - started;
         Log.i(TAG, "elapsedMs=" + elapsed + " received=" + received + " decoded=" + decoded
                 + " sentToSurface=" + presented + " skipped=" + (decoded - presented)
-                + " fast=" + fastPolling + " samples=" + samples
+                + " samples=" + samples
                 + " meanUs=" + totalNs / Math.max(1, samples) / 1000 + " maxUs=" + maxNs / 1000);
         samples = totalNs = maxNs = 0;
     }

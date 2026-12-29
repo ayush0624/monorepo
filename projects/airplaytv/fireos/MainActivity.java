@@ -85,12 +85,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         retry = false;
         show(name, "Starting AirPlay…");
         receiver = new Receiver(this, video.getHolder().getSurface(), this);
-        receiver.setFastPolling(picture.fast());
         receiver.start();
     }
 
     private void stopReceiver() {
-        picture.cancel(receiver);
+        picture.cancel();
         clearPin();
         if (receiver != null) receiver.close();
         receiver = null;
@@ -104,7 +103,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void show(String title, String instruction) {
-        picture.cancel(receiver);
+        picture.cancel();
         overlay.removeCallbacks(videoTimeout);
         heading.setTextSize(pairing ? 78 : 48);
         heading.setLetterSpacing(pairing ? 0.12f : -0.025f);
@@ -152,7 +151,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             return true;
         }
         if (receiver != null && overlay.getVisibility() == View.GONE
-                && picture.handle(key, event, receiver)) return true;
+                && picture.handle(key, event)) return true;
         return super.onKeyDown(key, event);
     }
 }
