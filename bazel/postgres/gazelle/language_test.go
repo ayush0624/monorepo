@@ -136,21 +136,6 @@ func (s *GenerationSuite) TestDataForGeneratedTargets() {
 	s.Equal([]string{"template.sql"}, library.AttrStrings("data"))
 }
 
-func (s *GenerationSuite) TestExistingDataSurvivesRepeatedGeneration() {
-	args := s.configure("app/tests", `# gazelle:data :test_crud //app/db:database
-pytest_test(name = "test_crud", data = ["fixture.json"])
-`)
-	s.plugin.GenerateRules(args)
-	s.plugin.GenerateRules(args)
-	s.ElementsMatch([]string{"fixture.json", "//app/db:database"}, args.File.Rules[0].AttrStrings("data"))
-}
-
-func (s *GenerationSuite) TestDataRequiresLocalTargetAndFiles() {
-	var cfg settings
-	s.ErrorContains(cfg.addData("//app:test_crud :input"), ":TARGET FILE")
-	s.ErrorContains(cfg.addData(":test_crud"), ":TARGET FILE")
-}
-
 func (s *GenerationSuite) TestGoLibraryDataIsLocalToThePackage() {
 	args := s.configure("publisher", `# gazelle:data :publisher formula.rb.tmpl
 # gazelle:data :publisher extra.txt

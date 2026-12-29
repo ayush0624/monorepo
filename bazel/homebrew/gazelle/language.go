@@ -4,6 +4,7 @@ package gazelle
 import (
 	"log"
 
+	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
 	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/directives"
 	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/language"
@@ -12,7 +13,7 @@ import (
 
 type extension struct{ language.BaseLang }
 
-func NewLanguage() language.Language         { return &extension{} }
+func NewLanguage() language.Language         { return data.Wrap(&extension{}) }
 func (*extension) Name() string              { return "homebrew" }
 func (*extension) KnownDirectives() []string { return []string{"brew"} }
 

@@ -3,8 +3,8 @@ package gazelle
 import (
 	"fmt"
 	"path"
-	"slices"
 
+	"github.com/ayush0624/monorepo/bazel/gazelle/directives/data"
 	"github.com/ayush0624/monorepo/bazel/homebrew/gazelle/directives"
 	"github.com/bazelbuild/bazel-gazelle/label"
 	"github.com/bazelbuild/bazel-gazelle/rule"
@@ -20,7 +20,9 @@ func installer(settings directives.Settings, generated []*rule.Rule) (*rule.Rule
 	for _, target := range generated {
 		switch target.Kind() {
 		case "go_test":
-			addData(target, runfiles)
+			if err := data.Merge(target, runfiles); err != nil {
+				return nil, err
+			}
 		case "go_binary":
 			if settings.Install != nil && target.Name() == settings.Install.Binary {
 				binary = target
@@ -33,7 +35,9 @@ func installer(settings directives.Settings, generated []*rule.Rule) (*rule.Rule
 	if binary == nil {
 		return nil, fmt.Errorf("gazelle:brew install refers to missing go_binary %q", settings.Install.Binary)
 	}
-	addData(binary, runfiles)
+	if err := data.Merge(binary, runfiles); err != nil {
+		return nil, err
+	}
 	return installRule(*settings.Install, settings.Runfiles), nil
 }
 
@@ -49,17 +53,4 @@ func installRule(install directives.Installation, runfiles []label.Label) *rule.
 		target.SetAttr("runfiles", files)
 	}
 	return target
-}
-
-func addData(target *rule.Rule, files []string) {
-	if len(files) == 0 {
-		return
-	}
-	data := target.AttrStrings("data")
-	for _, file := range files {
-		if !slices.Contains(data, file) {
-			data = append(data, file)
-		}
-	}
-	target.SetAttr("data", data)
 }
