@@ -7,7 +7,7 @@ import (
 	"path"
 	"slices"
 
-	"github.com/ayush0624/monorepo/bazel/swift/gazelle/internal/project"
+	"github.com/ayush0624/monorepo/bazel/swift/gazelle/project"
 	"github.com/bazelbuild/bazel-gazelle/config"
 	"github.com/bazelbuild/bazel-gazelle/label"
 	"github.com/bazelbuild/bazel-gazelle/language"

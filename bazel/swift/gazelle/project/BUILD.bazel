@@ -6,7 +6,7 @@ go_library(
         "application.go",
         "module.go",
     ],
-    importpath = "github.com/ayush0624/monorepo/bazel/swift/gazelle/internal/project",
+    importpath = "github.com/ayush0624/monorepo/bazel/swift/gazelle/project",
     visibility = ["//bazel/swift/gazelle:__subpackages__"],
     deps = ["@net_howett_plist//:plist"],
 )

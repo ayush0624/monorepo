@@ -3,7 +3,7 @@ package gazelle
 import (
 	"path"
 
-	"github.com/ayush0624/monorepo/bazel/swift/gazelle/internal/project"
+	"github.com/ayush0624/monorepo/bazel/swift/gazelle/project"
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )
 
