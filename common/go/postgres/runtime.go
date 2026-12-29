@@ -9,17 +9,13 @@ import (
 	"github.com/ayush0624/monorepo/common/go/docker/loader"
 	"github.com/ayush0624/monorepo/common/go/runfiles"
 	"github.com/moby/moby/api/types/container"
-	"github.com/moby/moby/api/types/mount"
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 )
 
 // Containers supplies the container lifecycle used by Postgres.
 type Containers interface {
-	ImageID() string
-	Start(context.Context, client.ContainerCreateOptions) (*container.InspectResponse, error)
 	Shared(context.Context, client.ContainerCreateOptions) (*container.InspectResponse, error)
-	Remove(string) error
 }
 
 type Runtime struct{ containers Containers }
@@ -56,35 +52,19 @@ func postgresPort() network.Port {
 // MajorVersion must match the pinned image and its volume layout.
 const MajorVersion = "18"
 
-// Options describes a server. The zero value creates a disposable instance.
-type Options struct {
-	Name     string
-	Password string
-	Volume   string
-	Labels   map[string]string
-	Shared   bool
-}
-
-func (o Options) serverOptions() client.ContainerCreateOptions {
-	if o.Password == "" {
-		o.Password = rand.Text()
-	}
-
+// The fixed name and ownership label must match the Python and Swift loaders.
+// Keep the container and its Postgres data volume across stop/start cycles.
+func serverOptions() client.ContainerCreateOptions {
 	port := postgresPort()
-	opts := client.ContainerCreateOptions{
-		Name: o.Name,
+	return client.ContainerCreateOptions{
+		Name: "monorepo-postgres",
 		Config: &container.Config{
-			Env:          []string{"POSTGRES_PASSWORD=" + o.Password},
-			Labels:       o.Labels,
+			Env:          []string{"POSTGRES_PASSWORD=" + rand.Text()},
+			Labels:       map[string]string{"monorepo.postgres.shared": "true"},
 			ExposedPorts: network.PortSet{port: {}},
 		},
 		HostConfig: &container.HostConfig{
-			AutoRemove:   o.Shared,
 			PortBindings: network.PortMap{port: {{HostIP: netip.MustParseAddr("127.0.0.1")}}},
 		},
 	}
-	if o.Volume != "" {
-		opts.HostConfig.Mounts = []mount.Mount{{Type: mount.TypeVolume, Source: o.Volume, Target: "/var/lib/postgresql"}}
-	}
-	return opts
 }

@@ -16,61 +16,29 @@ import (
 	"github.com/moby/moby/api/types/container"
 )
 
-// Instance is a ready PostgreSQL server. Shared servers outlive their callers.
-type Instance struct {
-	containers Containers
-	id         string
-	endpoint   url.URL
-	shared     bool
-}
+// Instance is the shared local server. Callers own their databases only.
+type Instance struct{ endpoint url.URL }
 
 func (i *Instance) URL() string { return i.endpoint.String() }
-func (i *Instance) Close() error {
-	if i.shared {
-		return nil
-	}
-	return i.containers.Remove(i.id)
-}
 
 // CreateDatabase creates a disposable database on this instance.
 func (i *Instance) CreateDatabase(ctx context.Context, schema []byte) (*db.Database, error) {
 	return db.Create(ctx, i.endpoint, schema)
 }
 
-// Shared reuses one container per purpose and pinned image.
-func (r *Runtime) Shared(ctx context.Context, purpose string) (*Instance, error) {
-	if purpose == "" {
-		return nil, errors.New("a shared Postgres server requires a purpose")
-	}
-	digest := strings.TrimPrefix(r.containers.ImageID(), "sha256:")
-	return r.Start(ctx, Options{
-		Name:   fmt.Sprintf("monorepo-postgres-%s-%.12s", purpose, digest),
-		Shared: true,
-		Labels: map[string]string{"monorepo.postgres." + purpose: "true"},
-	})
-}
-
-// Start waits for an authenticated connection before returning.
-func (r *Runtime) Start(ctx context.Context, options Options) (*Instance, error) {
-	if options.Volume != "" && options.Password == "" {
-		return nil, errors.New("a named Postgres volume requires a stable password")
-	}
+// Shared finds or starts the one repository-managed Postgres container.
+func (r *Runtime) Shared(ctx context.Context) (*Instance, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	start := r.containers.Start
-	if options.Shared {
-		start = r.containers.Shared
-	}
-	server, err := start(ctx, options.serverOptions())
+	server, err := r.containers.Shared(ctx, serverOptions())
 	if err != nil {
 		return nil, err
 	}
-	instance := &Instance{containers: r.containers, id: server.ID, shared: options.Shared}
-	instance.endpoint, err = connect(ctx, server)
+	endpoint, err := connect(ctx, server)
 	if err != nil {
-		return nil, errors.Join(err, instance.Close())
+		return nil, err
 	}
-	return instance, nil
+	return &Instance{endpoint: endpoint}, nil
 }
 
 func connect(ctx context.Context, server *container.InspectResponse) (url.URL, error) {

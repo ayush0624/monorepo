@@ -21,7 +21,6 @@ go_library(
         "//common/go/runfiles",
         "@com_github_lib_pq//:pq",
         "@com_github_moby_moby_api//types/container",
-        "@com_github_moby_moby_api//types/mount",
         "@com_github_moby_moby_api//types/network",
         "@com_github_moby_moby_client//:client",
     ],
@@ -32,7 +31,6 @@ go_test(
     srcs = ["postgres_test.go"],
     embed = [":postgres"],
     deps = [
-        "@com_github_containerd_errdefs//:errdefs",
         "@com_github_moby_moby_client//:client",
         "@com_github_stretchr_testify//suite",
     ],

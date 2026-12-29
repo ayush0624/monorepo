@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 	"github.com/stretchr/testify/suite"
 )
@@ -36,32 +35,14 @@ func (s *PostgresSuite) TestLoadPinnedPostgresImage() {
 	s.Contains(image.Config.Env, "PG_MAJOR="+MajorVersion)
 }
 
-func (s *PostgresSuite) TestSharedRequiresPurpose() {
-	runtime, err := NewLocalRuntime(s.engine)
-	s.Require().NoError(err)
-	_, err = runtime.Shared(s.T().Context(), "")
-	s.ErrorContains(err, "purpose")
-}
-
 func (s *PostgresSuite) TestReadinessRejectsInvalidCredentials() {
 	runtime, err := NewLocalRuntime(s.engine)
 	s.Require().NoError(err)
-	server, err := runtime.Shared(s.T().Context(), "test")
+	server, err := runtime.Shared(s.T().Context())
 	s.Require().NoError(err)
 	endpoint := server.endpoint
 	endpoint.User = url.UserPassword("postgres", "incorrect")
 	ctx, cancel := context.WithTimeout(s.T().Context(), time.Second)
 	defer cancel()
 	s.ErrorIs(waitReady(ctx, endpoint.String()), context.DeadlineExceeded)
-}
-
-func (s *PostgresSuite) TestDedicatedServerIsRemovedOnClose() {
-	runtime, err := NewLocalRuntime(s.engine)
-	s.Require().NoError(err)
-	ctx := s.T().Context()
-	server, err := runtime.Start(ctx, Options{})
-	s.Require().NoError(err)
-	s.Require().NoError(server.Close())
-	_, err = s.engine.ContainerInspect(ctx, server.id, client.ContainerInspectOptions{})
-	s.True(errdefs.IsNotFound(err), "inspect after close: %v", err)
 }

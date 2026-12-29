@@ -1,31 +1,24 @@
-// Package database manages a persistent Postgres instance per devserver target and worktree.
+// Package database opens a persistent development database on shared Postgres.
 package database
 
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"errors"
 	"fmt"
+	"net/url"
 	"path/filepath"
-	"time"
 
 	"github.com/ayush0624/monorepo/common/go/postgres"
-	"github.com/containerd/errdefs"
-	"github.com/moby/moby/client"
+	"github.com/lib/pq"
 )
 
-// Config identifies a single devserver and its private credential directory.
-type Config struct {
-	Worktree string
-	Target   string
-	StateDir string
-}
-
-func (d Config) name() (string, error) {
-	if d.Worktree == "" || d.Target == "" || d.StateDir == "" {
-		return "", errors.New("persistent Postgres requires a worktree, target and state directory")
+func name(worktree, target string) (string, error) {
+	if worktree == "" || target == "" {
+		return "", errors.New("devserver requires a worktree and target")
 	}
-	root, err := filepath.Abs(d.Worktree)
+	root, err := filepath.Abs(worktree)
 	if err != nil {
 		return "", err
 	}
@@ -33,49 +26,51 @@ func (d Config) name() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	key := sha256.Sum256([]byte(root + "\x00" + d.Target))
-	return fmt.Sprintf("monorepo-postgres-dev-%x", key[:12]), nil
+	key := sha256.Sum256([]byte(root + "\x00" + target))
+	return fmt.Sprintf("dev_%x", key[:12]), nil
 }
 
-type Server struct {
-	runtime *postgres.Runtime
-	data    volume
-	target  string
-}
+// Open creates the database once per worktree and target. Closing the admin
+// session releases the creation lock, leaving the database for future launches.
+func Open(ctx context.Context, instance *postgres.Instance, worktree, target string) (string, error) {
+	dbName, err := name(worktree, target)
+	if err != nil {
+		return "", err
+	}
+	endpoint, err := url.Parse(instance.URL())
+	if err != nil {
+		return "", err
+	}
+	admin, err := sql.Open("postgres", instance.URL())
+	if err != nil {
+		return "", err
+	}
+	defer admin.Close()
+	conn, err := admin.Conn(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
 
-// New uses the same Docker daemon for volume checks and container startup.
-func New(engine *client.Client, config Config) (*Server, error) {
-	name, err := config.name()
-	if err != nil {
-		return nil, err
+	// CREATE DATABASE cannot run in a transaction and has no IF NOT EXISTS.
+	if _, err := conn.ExecContext(ctx, "SELECT pg_advisory_lock(hashtextextended($1, 0))", dbName); err != nil {
+		return "", err
 	}
-	runtime, err := postgres.NewLocalRuntime(engine)
-	if err != nil {
-		return nil, err
+	var exists bool
+	if err := conn.QueryRowContext(ctx, "SELECT EXISTS (SELECT FROM pg_database WHERE datname = $1)", dbName).Scan(&exists); err != nil {
+		return "", err
 	}
-	return &Server{
-		runtime: runtime,
-		target:  config.Target,
-		data:    volume{engine: engine, name: name, passwordFile: filepath.Join(config.StateDir, name+".password")},
-	}, nil
-}
-
-// Start opens the database exclusively. Closing the instance retains its data.
-func (s *Server) Start(ctx context.Context) (*postgres.Instance, error) {
-	ctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	password, err := s.data.open(ctx)
-	if err != nil {
-		return nil, err
+	identifier := pq.QuoteIdentifier(dbName)
+	if !exists {
+		if _, err := conn.ExecContext(ctx, "CREATE DATABASE "+identifier+" ALLOW_CONNECTIONS false"); err != nil {
+			return "", err
+		}
 	}
-	instance, err := s.runtime.Start(ctx, postgres.Options{
-		Name:     s.data.name,
-		Volume:   s.data.name,
-		Password: password,
-		Labels:   s.data.labels(),
-	})
-	if errdefs.IsConflict(err) {
-		return nil, fmt.Errorf("Postgres for %s is already in use by %s: %w", s.target, s.data.name, err)
+	// Repeat after an interrupted initialization. Test logins should never
+	// inherit CONNECT privileges on development databases.
+	if _, err := conn.ExecContext(ctx, "REVOKE ALL ON DATABASE "+identifier+" FROM PUBLIC; ALTER DATABASE "+identifier+" ALLOW_CONNECTIONS true"); err != nil {
+		return "", err
 	}
-	return instance, err
+	endpoint.Path = "/" + dbName
+	return endpoint.String(), nil
 }

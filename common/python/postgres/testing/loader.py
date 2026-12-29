@@ -21,7 +21,7 @@ class Database:
     def __init__(self, schema: str | None = None) -> None:
         path = runfiles.path(f"monorepo/{schema}") if schema is not None else None
         with closing(docker.from_env()) as client:
-            endpoint = Postgres.from_local_env(client).shared("test")
+            endpoint = Postgres.from_local_env(client).shared()
 
         with ExitStack() as resources:
             if path is None:

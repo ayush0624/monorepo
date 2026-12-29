@@ -39,7 +39,7 @@ func NewDatabase(t testing.TB, schema ...string) *db.Database {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server, err := runtime.Shared(t.Context(), "test")
+	server, err := runtime.Shared(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
