@@ -3,9 +3,11 @@ package gazelle
 
 import (
 	"log"
+	"maps"
 	"os"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/ayush0624/monorepo/bazel/swift/gazelle/project"
 	"github.com/bazelbuild/bazel-gazelle/config"
@@ -16,26 +18,38 @@ import (
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )
 
-type extension struct{ language.BaseLang }
+type extension struct {
+	language.BaseLang
+	packages map[string][]string
+}
 
-func NewLanguage() language.Language { return &extension{} }
-func (*extension) Name() string      { return "swift" }
+func NewLanguage() language.Language {
+	packages, err := packageImports()
+	if err != nil {
+		log.Fatalf("loading Swift dependencies: %v", err)
+	}
+	return &extension{packages: packages}
+}
+
+func (*extension) Name() string { return "swift" }
 
 func (*extension) Loads() []rule.LoadInfo {
 	return []rule.LoadInfo{
-		{Name: "@build_bazel_rules_swift//swift:swift.bzl", Symbols: []string{"swift_library", "swift_test"}},
+		{Name: "@build_bazel_rules_swift//swift:swift.bzl", Symbols: []string{"swift_library"}},
+		{Name: "//bazel/swift:defs.bzl", Symbols: []string{"swift_test"}},
 		{Name: "@build_bazel_rules_apple//apple:macos.bzl", Symbols: []string{"macos_application"}},
 	}
 }
 
 func (*extension) Kinds() map[string]rule.KindInfo {
-	// Gazelle cannot merge an arbitrary select. Supply XCTest linkopts on
-	// creation and preserve the existing select on subsequent runs.
 	swift := rule.KindInfo{
 		NonEmptyAttrs:  map[string]bool{"srcs": true},
 		MergeableAttrs: map[string]bool{"srcs": true, "module_name": true, "target_compatible_with": true},
 		ResolveAttrs:   map[string]bool{"deps": true},
 	}
+	library := swift
+	library.MergeableAttrs = maps.Clone(swift.MergeableAttrs)
+	library.MergeableAttrs["testonly"] = true
 	app := rule.KindInfo{
 		NonEmptyAttrs: map[string]bool{"infoplists": true},
 		MergeableAttrs: map[string]bool{
@@ -48,7 +62,7 @@ func (*extension) Kinds() map[string]rule.KindInfo {
 		},
 	}
 	return map[string]rule.KindInfo{
-		"swift_library":     swift,
+		"swift_library":     library,
 		"swift_test":        swift,
 		"macos_application": app,
 	}
@@ -63,7 +77,11 @@ func (*extension) GenerateRules(args language.GenerateArgs) language.GenerateRes
 
 	var result language.GenerateResult
 	if len(pkg.Library.Sources) > 0 {
-		result.Gen = append(result.Gen, libraryRule(pkg.Library))
+		lib := libraryRule(pkg.Library)
+		if strings.HasSuffix(pkg.Library.Name, "Testing") {
+			lib.SetAttr("testonly", true)
+		}
+		result.Gen = append(result.Gen, lib)
 		result.Imports = append(result.Imports, pkg.Library.Dependencies())
 	}
 	for _, test := range pkg.Tests {
@@ -104,9 +122,22 @@ func (e *extension) Resolve(
 	}
 	var deps []string
 	for _, module := range imports.([]string) {
-		matches := index.FindRulesByImportWithConfig(c, resolve.ImportSpec{Lang: e.Name(), Imp: module}, e.Name())
+		imp := resolve.ImportSpec{Lang: e.Name(), Imp: module}
+		if dep, ok := resolve.FindRuleWithOverride(c, imp, e.Name()); ok {
+			if !dep.Equal(from) {
+				deps = append(deps, dep.Rel(from.Repo, from.Pkg).String())
+			}
+			continue
+		}
+		matches := index.FindRulesByImportWithConfig(c, imp, e.Name())
 		switch len(matches) {
-		case 0: // SDK modules have no Bazel dependency.
+		case 0:
+			// SDK imports have no Bazel dependency.
+			candidates := e.packages[module]
+			if len(candidates) > 1 {
+				log.Fatalf("%s: ambiguous Swift import %s: %v. Use gazelle:resolve swift to select a product", from, module, candidates)
+			}
+			deps = append(deps, candidates...)
 		case 1:
 			if !matches[0].IsSelfImport(from) {
 				deps = append(deps, matches[0].Label.Rel(from.Repo, from.Pkg).String())
@@ -118,6 +149,6 @@ func (e *extension) Resolve(
 	target.DelAttr("deps")
 	if len(deps) > 0 {
 		slices.Sort(deps)
-		target.SetAttr("deps", deps)
+		target.SetAttr("deps", slices.Compact(deps))
 	}
 }

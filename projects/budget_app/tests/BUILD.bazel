@@ -1,15 +1,7 @@
-load("@build_bazel_rules_swift//swift:swift.bzl", "swift_test")
+load("//bazel/swift:defs.bzl", "swift_test")
 
 swift_test(
     name = "DataStoreTests",
     srcs = ["DataStoreTests.swift"],
-    linkopts = select({
-        "@platforms//os:macos": [
-            "-Wl,-rpath,__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/MacOSX.platform/Developer/usr/lib",
-            "-Wl,-rpath,__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/MacOSX.platform/Developer/Library/Frameworks",
-            "-Wl,-rpath,__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/MacOSX.platform/Developer/Library/PrivateFrameworks",
-        ],
-        "//conditions:default": [],
-    }),
     deps = ["//projects/budget_app/app/BudgetCore"],
 )

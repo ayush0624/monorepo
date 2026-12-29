@@ -25,6 +25,7 @@ func TestGeneration(t *testing.T) { suite.Run(t, new(GenerationSuite)) }
 func (s *GenerationSuite) SetupTest() {
 	s.plugin = NewLanguage()
 	s.config = config.New()
+	new(resolve.Configurer).RegisterFlags(nil, "update", s.config)
 	s.index = resolve.NewRuleIndex(func(*rule.Rule, string) resolve.Resolver { return s.plugin })
 }
 
@@ -32,6 +33,13 @@ func (s *GenerationSuite) generate(pkg string, files map[string]string) language
 	s.T().Helper()
 	args := language.GenerateArgs{Dir: s.T().TempDir(), Rel: pkg, Config: s.config}
 	for name, content := range files {
+		if name == "BUILD.bazel" {
+			file, err := rule.LoadData(name, pkg, []byte(content))
+			s.Require().NoError(err)
+			args.File = file
+			new(resolve.Configurer).Configure(s.config, pkg, file)
+			continue
+		}
 		s.Require().NoError(os.WriteFile(filepath.Join(args.Dir, name), []byte(content), 0600))
 		args.RegularFiles = append(args.RegularFiles, name)
 	}
@@ -60,18 +68,32 @@ func (s *GenerationSuite) TestSwiftUIRestrictsLibraryToMac() {
 	s.Equal([]string{"@platforms//os:macos"}, result.Gen[0].AttrStrings("target_compatible_with"))
 }
 
-func (s *GenerationSuite) TestXCTestSearchPathsOnlyApplyOnMac() {
+func (s *GenerationSuite) TestTestingSuffixMakesLibraryTestOnly() {
+	result := s.generate("common/swift/PostgresTesting", map[string]string{"Database.swift": "import Foundation"})
+	lib := result.Gen[0]
+	s.Equal("PostgresTesting", lib.Name())
+	s.True(lib.AttrBool("testonly"))
+	s.True(managedRule("common/swift/PostgresTesting", lib))
+}
+
+func (s *GenerationSuite) TestXCTestUsesSharedMacro() {
 	result := s.generate("tests", map[string]string{"ItemTests.swift": "import XCTest"})
-	file := rule.EmptyFile("BUILD.bazel", "tests")
-	result.Gen[0].Insert(file)
-	build := string(file.Format())
-	s.Contains(build, `linkopts = select({`)
-	s.Contains(build, `"@platforms//os:macos": [`)
-	s.Contains(build, `"//conditions:default": []`)
-	const prefix = "-Wl,-rpath,__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/MacOSX.platform/Developer/"
-	s.Contains(build, prefix+"usr/lib")
-	s.Contains(build, prefix+"Library/Frameworks")
-	s.Contains(build, prefix+"Library/PrivateFrameworks")
+	s.Require().Len(result.Gen, 1)
+	s.Nil(result.Gen[0].Attr("linkopts"))
+	s.Contains(s.plugin.Loads(), rule.LoadInfo{Name: "//bazel/swift:defs.bzl", Symbols: []string{"swift_test"}})
+}
+
+func (s *GenerationSuite) TestSwiftPackageManifestIsNotALibrary() {
+	result := s.generate("app", map[string]string{"Package.swift": "import PackageDescription"})
+	s.Empty(result.Gen)
+}
+
+func (s *GenerationSuite) TestAutomaticPackageAndRunfilesResolution() {
+	result := s.generate("app/Store", map[string]string{"Store.swift": "import Foundation\nimport BazelRunfiles\nimport PostgresNIO"})
+	lib := result.Gen[0]
+	s.index.Finish()
+	s.plugin.Resolve(s.config, s.index, nil, lib, result.Imports[0], label.New("", "app/Store", "Store"))
+	s.ElementsMatch([]string{"@build_bazel_rules_swift//swift/runfiles", "@swiftpkg_postgres_nio//:PostgresNIO"}, lib.AttrStrings("deps"))
 }
 
 func (s *GenerationSuite) TestTestableImportResolvesLocalModule() {
@@ -92,4 +114,17 @@ func (s *GenerationSuite) TestRemovedTestIsPruned() {
 	result := s.plugin.GenerateRules(language.GenerateArgs{File: f, Rel: "tests", Config: s.config})
 	s.Require().Len(result.Empty, 1)
 	s.Equal("OldTests", result.Empty[0].Name())
+}
+
+func (s *GenerationSuite) TestResolveDirectiveOverridesLocalModule() {
+	s.generate("app/BazelRunfiles", map[string]string{"Runfiles.swift": "import Foundation"})
+	result := s.generate("common/Support", map[string]string{
+		"BUILD.bazel":   "# gazelle:resolve swift BazelRunfiles @build_bazel_rules_swift//swift/runfiles\n",
+		"Support.swift": "import BazelRunfiles\nimport Foundation",
+	})
+	s.index.Finish()
+	lib := result.Gen[0]
+	from := label.New("", "common/Support", lib.Name())
+	s.plugin.Resolve(s.config, s.index, nil, lib, result.Imports[0], from)
+	s.Equal([]string{"@build_bazel_rules_swift//swift/runfiles"}, lib.AttrStrings("deps"))
 }
