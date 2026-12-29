@@ -18,6 +18,7 @@ go_library(
         "//common/go/postgres/db",
         "@com_github_lib_pq//:pq",
         "@com_github_moby_moby_api//types/container",
+        "@com_github_moby_moby_api//types/mount",
         "@com_github_moby_moby_api//types/network",
         "@com_github_moby_moby_client//:client",
     ],
