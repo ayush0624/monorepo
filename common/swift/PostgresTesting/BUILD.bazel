@@ -1,0 +1,14 @@
+load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+
+swift_library(
+    name = "PostgresTesting",
+    testonly = True,
+    srcs = ["Database.swift"],
+    module_name = "PostgresTesting",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/swift/Postgres",
+        "@build_bazel_rules_swift//swift/runfiles",
+        "@swiftpkg_postgres_nio//:PostgresNIO",
+    ],
+)

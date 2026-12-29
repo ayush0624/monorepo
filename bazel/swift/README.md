@@ -47,6 +47,15 @@ from the generated index. When several products export a module, prefer the
 same-named product. To resolve an ambiguity, put
 `# gazelle:resolve swift MODULE LABEL` below the loads in the consuming package.
 
+## Postgres tests
+
+Import `PostgresTesting` and call
+`try await withPostgresDatabase(schema: "app/db/database.schema.sql") { db in … }`.
+Declare the schema with `# gazelle:data :StoreTests //app/db:database.schema`.
+Use `db.url` for application configuration or `db.withConnection` for queries.
+The loader drops the database and login when the closure finishes. Omit the
+schema for an empty database with admin access. These tests need local Docker.
+
 ## Cross-compiling from Linux
 
 Use Ubuntu 24.04 on authorized Apple hardware with the
