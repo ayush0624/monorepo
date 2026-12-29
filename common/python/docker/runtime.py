@@ -82,6 +82,5 @@ class Runtime:
             labels=labels,
             environment=environment,
             ports={port: ("127.0.0.1", None)},
-            auto_remove=True,
             detach=True,
         )

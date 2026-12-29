@@ -25,14 +25,11 @@ class Postgres:
         id_file = runfiles.path("monorepo/bazel/postgres/image/image.id")
         return cls(Runtime(client, ImageLoader(archive, id_file)))
 
-    def shared(self, purpose: str) -> str:
-        """Return a ready admin URL for the given purpose and pinned image."""
-        if not purpose:
-            raise ValueError("A shared Postgres server requires a purpose")
-        digest = self._containers.image_id.removeprefix("sha256:")
+    def shared(self) -> str:
+        """Use the same persistent container as Go and Swift."""
         container = self._containers.shared(
-            name=f"monorepo-postgres-{purpose}-{digest[:12]}",
-            labels={f"monorepo.postgres.{purpose}": "true"},
+            name="monorepo-postgres",
+            labels={"monorepo.postgres.shared": "true"},
             environment={"POSTGRES_PASSWORD": secrets.token_urlsafe(24)},
             port="5432/tcp",
         )

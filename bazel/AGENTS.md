@@ -18,6 +18,8 @@ Pin third-party host archives in `bazel/binaries.lock.json` and import their rep
 
 ## Postgres databases
 
+Use the shared `monorepo-postgres` container for all local Postgres work on a Docker daemon. Tests and migration checks create isolated databases and drop them on cleanup. Devservers keep a database per worktree and target and apply pending migrations before starting apps. Leave the container running. Removing it can disconnect the development data volume.
+
 Applications and tests in any language can use the same Postgres database definition. Author the schema in two Python libraries. One contains `models.py` exposing SQLAlchemy’s `Base.metadata` and the other contains the Alembic revisions.
 
 Add `# gazelle:postgres_database NAME MODELS MIGRATIONS` below the loads in the database BUILD file. Supply the target name and both library labels explicitly. For example, in `app/db/BUILD.bazel` with `# gazelle:python_generation_mode file`, use `# gazelle:postgres_database database :models //app/db/migrations`.

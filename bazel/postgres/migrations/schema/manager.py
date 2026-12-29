@@ -32,7 +32,7 @@ class SchemaManager:
     def from_local_env(cls, metadata: sa.MetaData, revisions: Iterable[Path]) -> Self:
         """Resolve the shared server once for this schema command."""
         with closing(docker.from_env()) as client:
-            endpoint = Postgres.from_local_env(client).shared("migrations")
+            endpoint = Postgres.from_local_env(client).shared()
         return cls(endpoint, metadata, revisions)
 
     def check(self, *, schema: Path | None = None) -> str:
