@@ -14,7 +14,7 @@ class PostgresRuntimeTest(unittest.TestCase):
     def setUp(self) -> None:
         super().setUp()
         self.client = self.enterContext(closing(docker.from_env()))
-        self.server = Postgres.local(self.client)
+        self.server = Postgres.from_local_env(self.client)
 
     def test_shared_endpoint_accepts_admin_connections(self) -> None:
         endpoint = self.server.shared("test")
