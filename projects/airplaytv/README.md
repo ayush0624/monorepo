@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.1 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.2 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -44,9 +44,9 @@ Turn off ADB debugging when finished.
 If the receiver is missing, check for guest Wi-Fi isolation or a VPN blocking
 local discovery. On macOS, `dns-sd -B _airplay._tcp local.` should list the
 receiver while the app is open. Press Ctrl-C to finish. For performance checks,
-the MirrorDecoder log reports elapsed milliseconds, received frames, rendered
-frames and input timeouts every 300 rendered frames and at disconnect. Compare
-two samples during continuous motion to estimate rendered frames per second.
+the MirrorDecoder log reports elapsed milliseconds, received, released and rendered
+frames and input timeouts every 300 released frames and at disconnect. Compare
+two samples during continuous motion to estimate decoder throughput. Older Android versions may omit render callbacks.
 
 ## Native receiver
 

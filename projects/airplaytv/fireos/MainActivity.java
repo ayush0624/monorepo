@@ -21,6 +21,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Receiver receiver;
     private boolean visible, retry, pairing;
     private String name = "AirPlayTV";
+    private final Runnable videoTimeout = () -> failed("No video received from the decoder.");
     private final Runnable expirePin = () -> {
         pairing = false;
         ready(name);
@@ -92,12 +93,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void clearPin() {
+        overlay.removeCallbacks(videoTimeout);
         overlay.removeCallbacks(expirePin);
         pairing = false;
         heading.setText("");
     }
 
     private void show(String title, String instruction) {
+        overlay.removeCallbacks(videoTimeout);
         heading.setTextSize(pairing ? 78 : 48);
         heading.setLetterSpacing(pairing ? 0.12f : -0.025f);
         heading.setText(title);
@@ -127,6 +130,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (overlay.getVisibility() == View.VISIBLE) {
             clearPin();
             show(name, "Connecting…");
+            overlay.postDelayed(videoTimeout, 10_000);
         }
         float scale = Math.min(root.getWidth() / (float) width, root.getHeight() / (float) height);
         video.setLayoutParams(new FrameLayout.LayoutParams(Math.round(width * scale),

@@ -197,6 +197,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
 
     @Override public void onVideoSize(float sourceWidth, float sourceHeight, float width, float height) {
         if (width <= 0 || height <= 0) return;
+        Log.i(TAG, "Source " + sourceWidth + "x" + sourceHeight + " stream " + width + "x" + height);
         decoder.size((int) width, (int) height);
         post(() -> listener.size((int) width, (int) height));
     }
