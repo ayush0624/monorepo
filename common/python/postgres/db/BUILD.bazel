@@ -1,0 +1,8 @@
+load("@rules_python//python:defs.bzl", "py_library")
+
+py_library(
+    name = "db",
+    srcs = ["database.py"],
+    visibility = ["//:__subpackages__"],
+    deps = ["@pypi//psycopg2_binary"],
+)

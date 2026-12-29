@@ -4,7 +4,7 @@ pytest_test(
     name = "test_loader",
     srcs = ["test_loader.py"],
     deps = [
-        "//common/python/docker",
+        "//common/python/docker/loader",
         "//common/python/testing:base",
     ],
 )

@@ -1,24 +1,37 @@
-"""Connect to the test container shared with common/go/postgres."""
+"""Start and reuse local Postgres servers from the pinned image."""
+
+from __future__ import annotations
 
 import secrets
 import time
+from contextlib import closing
 from urllib.parse import quote
 
 import psycopg2
-from psycopg2.extensions import connection
+from docker import DockerClient
 
+from common.python.docker.loader.image import ImageLoader
 from common.python.docker.runtime import Runtime
+from common.python.runfiles import runfiles
 
 
 class Postgres:
     def __init__(self, containers: Runtime) -> None:
         self._containers = containers
 
-    def endpoint(self) -> str:
+    @classmethod
+    def local(cls, client: DockerClient) -> Postgres:
+        archive = runfiles.path("monorepo/bazel/postgres/image/load/tarball.tar")
+        return cls(Runtime(client, ImageLoader(archive)))
+
+    def shared(self, purpose: str) -> str:
+        """Return a ready admin URL for the given purpose and pinned image."""
+        if not purpose:
+            raise ValueError("A shared Postgres server requires a purpose")
         digest = self._containers.image_id.removeprefix("sha256:")
         container = self._containers.shared(
-            name=f"monorepo-postgres-test-{digest[:12]}",
-            labels={"monorepo.postgres.test": "true"},
+            name=f"monorepo-postgres-{purpose}-{digest[:12]}",
+            labels={f"monorepo.postgres.{purpose}": "true"},
             environment={"POSTGRES_PASSWORD": secrets.token_urlsafe(24)},
             port="5432/tcp",
         )
@@ -34,15 +47,17 @@ class Postgres:
         password = environment.get("POSTGRES_PASSWORD")
         if not password:
             raise RuntimeError("Missing Postgres credentials")
-        return f"postgresql://postgres:{quote(password, safe='')}@127.0.0.1:{port}"
+        endpoint = f"postgresql://postgres:{quote(password, safe='')}@127.0.0.1:{port}/postgres?sslmode=disable"
+        self._wait_ready(endpoint)
+        return endpoint
 
-    def connect(self, endpoint: str) -> connection:
+    @staticmethod
+    def _wait_ready(endpoint: str) -> None:
         deadline = time.monotonic() + 60
         while True:
             try:
-                return psycopg2.connect(
-                    f"{endpoint}/postgres?sslmode=disable", connect_timeout=2
-                )
+                with closing(psycopg2.connect(endpoint, connect_timeout=2)):
+                    return
             except psycopg2.OperationalError:
                 if time.monotonic() >= deadline:
                     raise

@@ -1,10 +1,10 @@
-package postgres
+// Package postgrestest provisions isolated databases for Go tests.
+package postgrestest
 
 import (
-	"fmt"
-	"strings"
 	"testing"
 
+	"github.com/ayush0624/monorepo/common/go/postgres"
 	"github.com/ayush0624/monorepo/common/go/postgres/db"
 	"github.com/moby/moby/client"
 )
@@ -17,19 +17,15 @@ func New(t testing.TB) *db.Database {
 		t.Fatal(err)
 	}
 	defer engine.Close()
-	runtime, err := NewLocalRuntime(engine)
+	runtime, err := postgres.NewLocalRuntime(engine)
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := fmt.Sprintf("monorepo-postgres-test-%.12s", strings.TrimPrefix(runtime.containers.ImageID(), "sha256:"))
-	server, err := runtime.Start(t.Context(), Options{
-		Name: name, Shared: true,
-		Labels: map[string]string{"monorepo.postgres.test": "true"},
-	})
+	server, err := runtime.Shared(t.Context(), "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	database, err := db.Create(t.Context(), server.endpoint)
+	database, err := server.CreateDatabase(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

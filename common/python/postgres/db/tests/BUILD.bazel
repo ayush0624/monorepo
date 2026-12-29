@@ -1,0 +1,11 @@
+load("//bazel/python:defs.bzl", "pytest_test")
+
+pytest_test(
+    name = "test_database",
+    srcs = ["test_database.py"],
+    deps = [
+        "//common/python/postgres/db",
+        "//common/python/postgres/testing",
+        "@pypi//psycopg2_binary",
+    ],
+)

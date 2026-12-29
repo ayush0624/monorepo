@@ -8,3 +8,13 @@ pytest_test(
         "@pypi//psycopg2_binary",
     ],
 )
+
+pytest_test(
+    name = "test_runtime",
+    srcs = ["test_runtime.py"],
+    deps = [
+        "//common/python/postgres",
+        "@pypi//docker",
+        "@pypi//psycopg2_binary",
+    ],
+)

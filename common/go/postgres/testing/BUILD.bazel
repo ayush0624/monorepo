@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+package(default_testonly = True)
+
+go_library(
+    name = "testing",
+    srcs = ["loader.go"],
+    importpath = "github.com/ayush0624/monorepo/common/go/postgres/testing",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/go/postgres",
+        "//common/go/postgres/db",
+        "@com_github_moby_moby_client//:client",
+    ],
+)
+
+go_test(
+    name = "testing_test",
+    srcs = ["loader_test.go"],
+    embed = [":testing"],
+    deps = ["@com_github_stretchr_testify//require"],
+)

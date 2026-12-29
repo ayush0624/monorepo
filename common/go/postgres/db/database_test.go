@@ -5,13 +5,13 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/ayush0624/monorepo/common/go/postgres"
 	"github.com/ayush0624/monorepo/common/go/postgres/db"
+	postgrestest "github.com/ayush0624/monorepo/common/go/postgres/testing"
 	"github.com/stretchr/testify/require"
 )
 
 func TestCloseDropsOnlyCreatedDatabase(t *testing.T) {
-	survivor := postgres.New(t)
+	survivor := postgrestest.New(t)
 	endpoint, err := url.Parse(survivor.URL())
 	require.NoError(t, err)
 	temporary, err := db.Create(t.Context(), *endpoint)

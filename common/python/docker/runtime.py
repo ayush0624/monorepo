@@ -6,7 +6,7 @@ from docker import DockerClient
 from docker.errors import APIError, ImageNotFound, NotFound
 from docker.models.containers import Container
 
-from common.python.docker.loader import ImageLoader
+from common.python.docker.loader.image import ImageLoader
 
 
 class Runtime:
