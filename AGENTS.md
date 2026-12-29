@@ -15,6 +15,13 @@ Always use `bazel run //:autofix` to generate and update Bazel targets with Gaze
 
 Use `gt st` for the branch graph and PR status. Use `gt gb NAME` to stack a branch or `gt gwt DIRECTORY BRANCH` to create a worktree from master. Inspect changes with `git status` and `git diff`. Stage new files explicitly before `gt gc "message"`, which also commits modified tracked files. Use `gt pr` for stack submission and `gt sync` from a clean worktree after merging. Use `gh` for GitHub checks and reviews.
 
+## Stacked pull requests
+
+- Keep each PR easy to review. Aim for about 300–350 changed lines and keep smaller changes small.
+- Each PR must be a complete, logically cohesive unit. Include its tests and any required generated files.
+- Every PR must pass CI and be mergeable into `master` once its predecessors land. Never rely on a later PR to fix an earlier one.
+- Prefer introducing a new package with its tests lower in the stack, then wiring it into consumers in a later PR higher in the stack.
+
 ## Dependency injection
 
 In every language, pass dependencies explicitly at the application boundary. Prefer real implementations with isolated resources such as temporary directories and repositories in tests. Do not use mocks or patch global state to simulate dependencies.
