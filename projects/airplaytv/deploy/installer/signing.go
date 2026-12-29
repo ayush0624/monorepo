@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+
+	"github.com/ayush0624/monorepo/common/go/runfiles"
 )
 
 // DebugSigning preserves the local identity used before the rules_android
@@ -23,9 +24,20 @@ func (s DebugSigning) prepare(ctx context.Context, apk, dir string) (string, err
 		return "", err
 	}
 	signed := filepath.Join(dir, "local.apk")
-	cmd := exec.CommandContext(ctx, s.Tool, "sign", "--ks", s.Key, "--ks-pass", "pass:android", "--out", signed, apk)
+	cmd, err := runfiles.BinaryContext(ctx, s.Tool, "sign", "--ks", s.Key, "--ks-pass", "pass:android", "--out", signed, apk)
+	if err != nil {
+		return "", err
+	}
 	if output, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("signing local update: %w: %s", err, output)
 	}
 	return signed, nil
+}
+
+func (s DebugSigning) verify(ctx context.Context, apk string) ([]byte, error) {
+	cmd, err := runfiles.BinaryContext(ctx, s.Tool, "verify", "--print-certs", apk)
+	if err != nil {
+		return nil, err
+	}
+	return cmd.CombinedOutput()
 }

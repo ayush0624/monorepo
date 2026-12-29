@@ -25,12 +25,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	signer, err := runfiles.Path("androidsdk/apksigner")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	signing := installer.DebugSigning{
+		Tool: "androidsdk/apksigner",
+		Key:  filepath.Join(home, ".android", "airplaytv-debug.p12"),
 	}
-	receiver := installer.New(adb, apk, "com.ayush0624.airplaytv/.MainActivity", installer.DebugSigning{Tool: signer, Key: filepath.Join(home, ".android", "airplaytv-debug.p12")})
+	receiver := installer.New(adb, apk, "com.ayush0624.airplaytv/.MainActivity", signing)
 	if err := receiver.Cobra().Execute(); err != nil {
 		os.Exit(1)
 	}

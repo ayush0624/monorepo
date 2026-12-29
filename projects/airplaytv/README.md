@@ -32,6 +32,7 @@ Use this package only for development.
 
 ```sh
 bazel build //projects/airplaytv/fireos:receiver
+bazel run //projects/airplaytv/deploy -- --check
 bazel test //projects/airplaytv/... //bazel/android/...
 ```
 
