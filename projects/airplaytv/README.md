@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.11 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 1.0.0 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
