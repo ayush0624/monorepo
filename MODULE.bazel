@@ -155,3 +155,9 @@ filegroup(
     type = "zip",
     urls = ["https://github.com/jqssun/android-airplay-server/releases/download/v0.0.36/app-release.apk"],
 )
+
+android_ndk = use_repo_rule("//bazel/android:ndk.bzl", "android_ndk")
+android_ndk(name = "androidndk")
+
+airplay_audio = use_repo_rule("//projects/airplaytv/fireos:audio_sources.bzl", "airplay_audio")
+airplay_audio(name = "airplay_audio")

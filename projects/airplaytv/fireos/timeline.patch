@@ -1,0 +1,189 @@
+--- a/server/app/src/main/cpp/timeline_buffer.h
++++ b/server/app/src/main/cpp/timeline_buffer.h
+@@ -10,6 +10,7 @@
+ #include <string>
+-
++
+ #include "audio_time.h"
++#include "catchup.h"
+-
++
+ /*
+  * lock-free SPSC ring of int16 samples (interleaved frames); positions are
+@@ -38,8 +39,13 @@
+         return n;
+     }
+-
++
+-    // consumer: pop up to n samples
+     size_t read(int16_t *dst, size_t n) {
++        size_t got = peek(dst, n);
++        skip(got);
++        return got;
++    }
++
++    size_t peek(int16_t *dst, size_t n) const {
+         const size_t r = mRead.load(std::memory_order_relaxed);
+         const size_t w = mWrite.load(std::memory_order_acquire);
+         const size_t avail = w - r;
+@@ -48,7 +54,6 @@
+         const size_t first = (n < mCapacity - ri) ? n : (mCapacity - ri);
+         memcpy(dst, &mBuf[ri], first * sizeof(int16_t));
+         if (n > first) memcpy(dst + first, &mBuf[0], (n - first) * sizeof(int16_t));
+-        mRead.store(r + n, std::memory_order_release);
+         return n;
+     }
+-
++
+@@ -190,7 +195,7 @@
+     }
+-
++
+ private:
+-    std::atomic<uint32_t> mTrims{0};      // backlog exceeded cap and was trimmed
++    std::atomic<uint32_t> mTrims{0};      // callbacks that compressed queued audio
+     std::atomic<uint32_t> mDrops{0};      // late packets dropped, pts slot already passed
+     std::atomic<uint32_t> mSilences{0};   // gaps filled with silence
+     std::atomic<uint32_t> mUnderruns{0};  // ring ran dry, output padded with silence
+@@ -210,10 +215,8 @@
+         : mSampleRate(sampleRate),
+           mChannels(channels),
+           mTracker(sampleRate, channels, staticCushionMs, percentilePct),
+-          // ring can't be reallocated mid-stream: size for worst-case backlog, i.e. cap
+-          // of largest reachable cushion + one throttle window of overshoot (trims are
+-          // throttled), 2x slack
+-          mRing(2 * capOf(mTracker.ceil()) + (size_t)sampleRate * TRIM_THROTTLE_MS / 1000 * channels) {}
++          // Reserve space for resume bursts without changing the playout target.
++          mRing((size_t)sampleRate * 8 * channels) {}
+-
++
+     void noteOutputBufferFrames(int frames) { mTracker.noteOutputBufferFrames(frames); }
+-
++
+@@ -222,7 +225,7 @@
+         if (samples == 0) return;
+         // pts 0 = sender clock not NTP synced yet
+         if (ptsNs == 0) {
+-            mRing.write(pcm, samples);
++            if (mRing.write(pcm, samples) != samples) mMetrics.countDrop();
+             return;
+         }
+         const int64_t durNs = samples * NS_PER_SEC / mChannels / mSampleRate;
+@@ -254,7 +257,7 @@
+             mMetrics.countDrop();
+             return;
+         }
+-        mRing.write(pcm, samples);
++        if (mRing.write(pcm, samples) != samples) mMetrics.countDrop();
+         mExpectedPtsNs = ptsNs + durNs;
+     }
+-
++
+@@ -262,27 +265,7 @@
+     void read(int16_t *out, int32_t frames) {
+         const size_t need = (size_t)frames * mChannels;
+         const size_t tuned = mTracker.target();
+-        const int64_t now = monoNs();
+-
++
+-        // bound latency: cap tracks tuned cushion live so a calmed link sheds latency
+-        // without an underrun. each trim costs a glitch, so be conservative: trim only
+-        // after backlog stayed above cap for TRIM_SUSTAIN (skip transient spikes), at
+-        // most once per TRIM_THROTTLE, and not within that window of an underrun
+-        // (trimming while rebuilding cushion is counterproductive)
+-        const size_t avail = mRing.available();
+-        if (avail > capOf(tuned)) {
+-            if (mAboveCapSinceNs == 0) mAboveCapSinceNs = now;
+-        } else {
+-            mAboveCapSinceNs = 0;
+-        }
+-        if (mAboveCapSinceNs != 0 && now - mAboveCapSinceNs >= TRIM_SUSTAIN_NS
+-                && now - mLastTrimBlockNs >= TRIM_THROTTLE_NS) {
+-            mRing.skip(avail - tuned);
+-            mMetrics.countTrim();
+-            mLastTrimBlockNs = now;
+-            mAboveCapSinceNs = 0;
+-        }
+-
+         // prebuffer: hold output until cushion fills, builds jitter headroom
+         if (mPriming) {
+             const size_t buffered = mRing.available();
+@@ -305,11 +288,12 @@
+             mPrimeSilenceFrames = 0;
+         }
+-
++
+-        const size_t got = mRing.read(out, need);
++        bool adjusted = false;
++        const size_t got = mCatchup.read(mRing, out, need, tuned, adjusted);
++        if (adjusted) mMetrics.countTrim();
+         if (got < need) {
+             memset(out + got, 0, (need - got) * sizeof(int16_t));
+             mPriming = true;
+-            mLastTrimBlockNs = now;  // hold off trims while rebuilding
+             mUnderran.store(true, std::memory_order_relaxed);  // producer re-anchors
+             mMetrics.countUnderrun();
+         }
+@@ -321,11 +305,12 @@
+-
++
+     // rebuild prebuffer cushion before resuming, e.g. after output stream restart;
+     // must not run concurrently with read()
+-    void reprime() { mPriming = true; }
++    void reprime() { mCatchup.reset(); mPriming = true; }
+-
++
+     // drop buffered audio + rebuild cushion, so resume after pause doesn't play stale
+     // tail; only while output callback is stopped (skip() is consumer-side)
+     void flushAndReprime() {
++        mCatchup.reset();
+         mRing.skip(mRing.available());
+         mPriming = true;
+     }
+@@ -346,39 +331,27 @@
+-
++
+ private:
+-
++
+-    // latency ceiling for cushion: 2x, but never below TRIM_FLOOR_MS so tiny cushion
+-    // still gets slack before a trim (trim costs a glitch)
+-    size_t capOf(size_t cushionSamples) const {
+-        return std::max(cushionSamples * 2, (size_t)mSampleRate * TRIM_FLOOR_MS / 1000 * mChannels);
+-    }
+-
+     void writeSilenceFrames(size_t frames) {
+         int16_t zeros[512] = {0};  // 256 stereo frames per chunk
+         size_t samples = frames * mChannels;
+         while (samples > 0) {
+             const size_t n = std::min<size_t>(samples, 512);
+-            mRing.write(zeros, n);
++            if (mRing.write(zeros, n) != n) { mMetrics.countDrop(); return; }
+             samples -= n;
+         }
+     }
+-
++
+     static constexpr int64_t SLACK_NS = 10'000'000LL;    // ignore <10ms gaps (NTP shift, rounding)
+     static constexpr int64_t MAX_GAP_NS = 750'000'000LL; // >750ms = discontinuity, re-anchor
+-    static constexpr int TRIM_FLOOR_MS = 30;             // min trim point even for tiny cushion
+-    static constexpr int TRIM_THROTTLE_MS = 2000;        // min spacing between trims, and after underrun
+-    static constexpr int64_t TRIM_THROTTLE_NS = (int64_t)TRIM_THROTTLE_MS * 1'000'000LL;
+-    static constexpr int TRIM_SUSTAIN_MS = 2000;         // backlog must exceed cap this long before trim
+-    static constexpr int64_t TRIM_SUSTAIN_NS = (int64_t)TRIM_SUSTAIN_MS * 1'000'000LL;
+-
++
+     const int mSampleRate;
+     const int mChannels;
+     DelayTracker mTracker;               // owns cushion policy; read live each read()
++    Catchup mCatchup;
+     SpscRing mRing;
+     TimelineMetrics mMetrics;
+     bool mPriming = true;                // stream start: buffer output to build cushion
+     uint32_t mPrimeSilenceFrames = 0;    // consumer-only: silence frames output while priming with partial data
+-    int64_t mLastTrimBlockNs = 0;        // consumer-only: last trim/underrun time (trim throttle)
+-    int64_t mAboveCapSinceNs = 0;        // consumer-only: when backlog first exceeded cap (0 = under)
+     std::atomic<bool> mUnderran{false};  // consumer->producer: underrun happened
+-
++
+     int64_t mExpectedPtsNs = 0;          // presentation time expected at write head

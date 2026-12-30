@@ -1,11 +1,10 @@
 load("//bazel/android:defs.bzl", "android_apk")
 
-# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml AudioBacklog.java MainActivity.java Backdrop.java Discovery.java MirrorDecoder.java NativeBridge.java PictureControls.java Receiver.java jni=@airplay_engine//:receiver
+# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml MainActivity.java Backdrop.java Discovery.java MirrorDecoder.java NativeBridge.java PictureControls.java Receiver.java jni=@airplay_engine//:receiver jni=@airplay_audio//:bridge
 
 android_apk(
     name = "receiver",
     srcs = [
-        "AudioBacklog.java",
         "Backdrop.java",
         "Discovery.java",
         "MainActivity.java",
@@ -15,7 +14,10 @@ android_apk(
         "Receiver.java",
     ],
     custom_package = "com.ayush0624.airplaytv",
-    jni = ["@airplay_engine//:receiver"],
+    jni = [
+        "@airplay_engine//:receiver",
+        "@airplay_audio//:bridge",
+    ],
     manifest = "AndroidManifest.xml",
     visibility = ["//visibility:public"],
 )

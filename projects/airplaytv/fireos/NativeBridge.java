@@ -1,14 +1,14 @@
-package io.github.jqssun.airplay.bridge;
+package com.ayush0624.airplaytv;
 
 import java.util.Map;
 
 /**
- * JNI ABI exported by jqssun/android-airplay-server v0.0.36.
+ * JNI adapter built from jqssun/android-airplay-server v0.0.36.
  * Preserve the binary class name, method names and callbacks when shrinking.
  */
 public final class NativeBridge {
     public NativeBridge() {
-        System.loadLibrary("airplay_native");
+        System.loadLibrary("airplay_audio");
     }
 
     public interface Callbacks {

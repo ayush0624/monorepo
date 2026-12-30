@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.8 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.9 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -39,18 +39,19 @@ For lip sync, play a talking-head video for 15 seconds. Pause for 10 seconds,
 resume and compare with the opening segment. Repeat with a short pause, then
 disconnect and confirm sound stops. While mirroring, the receiver keeps audio
 output open across pauses. AirPlayTV logs software buffer levels at pause,
-resume, 1.5 seconds into playback and every 5 seconds while playing. Expect
+resume, 1.5 seconds into playback and every second while playing. Expect
 `cushionMs=90` throughout. Compare `backlogMs` before and after resuming and
 check whether underruns increase during continuous playback. The cushion is a
 prebuffer target, not a hard queue limit or a measurement of speaker latency.
 
-During mirroring, the receiver samples queue depth every 100 ms. If at least
-350 ms remains queued for 200 ms without draining at half speed or faster,
-it discards stale audio and reopens only the audio output. This can skip a
-brief section of sound. A five-second cooldown limits repeated recovery.
-Check for `Audio recover` followed by a lower `backlogMs`. The `silenceGaps`
-counter reports timestamp gaps filled by the native engine. Test repeated
-short and long pauses with 20 seconds of playback after each resume.
+When queued audio exceeds twice the cushion, the native output callback
+shortens near-silent blocks and overlaps matching stereo waveforms to speed
+up audible material. It keeps the output open. A long burst of speech can
+take several seconds to drain. The eight-second ring limits memory use and
+can still overflow. Watch for rising `adjustedCallbacks` as `backlogMs` falls.
+`drops` includes short writes and late packets. `silenceGaps` counts timestamp
+gaps filled by the engine. Neither measures audible silence at the speaker.
+Allow 20 seconds of playback after each resume.
 
 MirrorDecoder logs mean and maximum receiver processing time in microseconds
 from input handling through surface submission, matched by frame timestamp.
@@ -107,7 +108,9 @@ source requirements before redistributing an APK.
 
 ## Build and test
 
-Bazel supplies the JDK, SDK, signer and ADB. Fresh installs use the default
+Bazel supplies the JDK, SDK, NDK, signer and ADB. The first build downloads
+the NDK (roughly 800 MB on macOS) to compile the JNI and audio layers.
+The bridge links against the packaged protocol and media libraries. Fresh installs use the default
 `rules_android` debug signature. If build 0.1 created a local key at
 `~/.android/airplaytv-debug.p12`, the deploy command signs a temporary copy
 with that key so the TV can update in place. Keep the key on this Mac.
@@ -116,7 +119,7 @@ Use this package only for development.
 ```sh
 bazel build //projects/airplaytv/fireos:receiver
 bazel run //projects/airplaytv/deploy -- --check
-bazel test //projects/airplaytv/... //bazel/android/...
+bazel test //projects/airplaytv/... //bazel/android/... @airplay_audio//:catchup_test
 ```
 
 Linux ARM64 CI runs the Go and Gazelle tests. Google's Linux packaging tools
