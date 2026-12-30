@@ -34,6 +34,9 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private static final int MIRROR_FEATURE = 7;
     private static final int AUDIO_FEATURE = 9;
     private static final int FPS = 60;
+    // Near the healthy startup queue. The adaptive tuner reached 1000 ms
+    // across pauses and retained that target when playback resumed.
+    private static final int AUDIO_CUSHION_MS = 90;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context context;
     private final Listener listener;
@@ -45,7 +48,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private boolean audioStarted;
     private boolean mirroring;
     private final ByteBuffer audioStats = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN);
-    private final Runnable checkAudio = () -> logAudio("playing");
+    private final Runnable checkAudio = this::sampleAudio;
     private boolean closed;
     private String name = "AirPlayTV";
     private int connections;
@@ -123,8 +126,8 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
                 fail("Could not initialize the receiver.");
                 return;
             }
-            // Adaptive buffering with the native engine's default 95th percentile target.
-            if (!bridge.nativeServerAudioConfigure(handle, 0, 95, 0, false, false, true, true, false)) {
+            if (!bridge.nativeServerAudioConfigure(handle, AUDIO_CUSHION_MS, 95, 0,
+                    false, false, true, true, false)) {
                 Log.w(TAG, "Could not configure native audio");
             }
             bridge.nativeServerAudioSetClientGain(handle, 1f);
@@ -244,6 +247,12 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
             main.removeCallbacks(checkAudio);
             main.postDelayed(checkAudio, 1500);
         });
+    }
+
+    private void sampleAudio() {
+        if (closed || !audioStarted) return;
+        logAudio("playing");
+        main.postDelayed(checkAudio, 5000);
     }
 
     // First fields of the pinned engine's packed AudioDebugData. No audio samples.

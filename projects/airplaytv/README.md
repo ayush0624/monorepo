@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.6 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.7 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -39,7 +39,10 @@ For lip sync, play a talking-head video for 15 seconds. Pause for 10 seconds,
 resume and compare with the opening segment. Repeat with a short pause, then
 disconnect and confirm sound stops. While mirroring, the receiver keeps audio
 output open across pauses. AirPlayTV logs software buffer levels at pause,
-resume and shortly after playback starts. These do not measure speaker latency.
+resume, 1.5 seconds into playback and every 5 seconds while playing. Expect
+`cushionMs=90` throughout. Compare `backlogMs` before and after resuming and
+check whether underruns increase during continuous playback. The cushion is a
+prebuffer target, not a hard queue limit or a measurement of speaker latency.
 
 MirrorDecoder logs mean and maximum receiver processing time in microseconds
 from input handling through surface submission, matched by frame timestamp.
