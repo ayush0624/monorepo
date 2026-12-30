@@ -8,6 +8,7 @@ import android.net.nsd.NsdManager;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 
@@ -49,6 +50,9 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private boolean mirroring;
     private final ByteBuffer audioStats = ByteBuffer.allocateDirect(64).order(ByteOrder.LITTLE_ENDIAN);
     private final Runnable checkAudio = this::sampleAudio;
+    private final Runnable retryAudio = this::reopenAudio;
+    private final AudioBacklog backlog = new AudioBacklog();
+    private long nextAudioLog;
     private boolean closed;
     private String name = "AirPlayTV";
     private int connections;
@@ -168,7 +172,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     @Override public void close() {
         if (closed) return;
         closed = true;
-        main.removeCallbacks(checkAudio);
+        cancelAudioChecks();
         discovery.close();
         decoder.close();
         if (started) bridge.nativeStop(handle);
@@ -177,10 +181,10 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     }
 
     @Override public void onDisplayPin(String pin) {
-        long requested = android.os.SystemClock.elapsedRealtime();
+        long requested = SystemClock.elapsedRealtime();
         post(() -> {
             listener.pin(pin);
-            Log.i(TAG, "PIN UI updated, dispatchMs=" + (android.os.SystemClock.elapsedRealtime() - requested));
+            Log.i(TAG, "PIN UI updated, dispatchMs=" + (SystemClock.elapsedRealtime() - requested));
         });
     }
 
@@ -244,40 +248,79 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
             audioStarted = true;
             bridge.nativeServerAudioFormat(handle, codec, framesPerPacket);
             logAudio(reused ? "resume" : "start");
-            main.removeCallbacks(checkAudio);
-            main.postDelayed(checkAudio, 1500);
+            cancelAudioChecks();
+            nextAudioLog = SystemClock.elapsedRealtime() + 1500;
+            main.postDelayed(checkAudio, AudioBacklog.SAMPLE_MS);
         });
     }
 
     private void sampleAudio() {
         if (closed || !audioStarted) return;
-        logAudio("playing");
-        main.postDelayed(checkAudio, 5000);
+        long now = SystemClock.elapsedRealtime();
+        if (bridge.nativeServerAudioDebug(handle, audioStats)) {
+            int depth = audioStats.getShort(0) & 0xffff;
+            if (mirroring && backlog.needsFlush(now, depth)) {
+                reportAudio("recover");
+                // Stop/start flushes queued PCM without destroying the AAC decoder
+                // or changing the video clock. No restart on an ordinary pause.
+                bridge.nativeServerAudioStop(handle);
+                audioStarted = bridge.nativeServerAudioStart(handle);
+                if (!audioStarted) {
+                    Log.w(TAG, "Retrying audio output after recovery");
+                    main.postDelayed(retryAudio, 250);
+                    return;
+                }
+                nextAudioLog = now + 500;
+            } else if (now >= nextAudioLog) {
+                reportAudio("playing");
+                nextAudioLog = now + 5000;
+            }
+        } else {
+            backlog.clearWindow();
+        }
+        main.postDelayed(checkAudio, AudioBacklog.SAMPLE_MS);
+    }
+
+
+    private void reopenAudio() {
+        if (closed || audioStarted || !mirroring) return;
+        audioStarted = bridge.nativeServerAudioStart(handle);
+        if (audioStarted) main.postDelayed(checkAudio, AudioBacklog.SAMPLE_MS);
+        else Log.e(TAG, "Could not reopen audio output");
+    }
+
+    private void logAudio(String phase) {
+        if (audioStarted && bridge.nativeServerAudioDebug(handle, audioStats)) reportAudio(phase);
     }
 
     // First fields of the pinned engine's packed AudioDebugData. No audio samples.
-    private void logAudio(String phase) {
-        if (closed || !audioStarted || !bridge.nativeServerAudioDebug(handle, audioStats)) return;
+    private void reportAudio(String phase) {
         Log.i(TAG, "Audio " + phase + " backlogMs=" + (audioStats.getShort(0) & 0xffff)
                 + " cushionMs=" + (audioStats.getShort(2) & 0xffff)
                 + " trims=" + audioStats.getInt(4) + " drops=" + audioStats.getInt(8)
-                + " underruns=" + audioStats.getInt(16));
+                + " silenceGaps=" + audioStats.getInt(12) + " underruns=" + audioStats.getInt(16));
+    }
+
+    private void cancelAudioChecks() {
+        main.removeCallbacks(checkAudio);
+        main.removeCallbacks(retryAudio);
+        backlog.clearWindow();
     }
 
     private void stopAudio() {
-        main.removeCallbacks(checkAudio);
+        cancelAudioChecks();
         if (audioStarted) bridge.nativeServerAudioStop(handle);
         audioStarted = false;
     }
 
     @Override public void onAudioTeardown() {
-        // The Mac tears down just the audio stream on pause. Let the native
-        // output drain and stay open until the screen session ends. Reopening
-        // it on each resume would flush and prime the output from scratch.
         post(() -> {
-            main.removeCallbacks(checkAudio);
-            if (mirroring) logAudio("pause");
-            else stopAudio();
+            if (mirroring) {
+                cancelAudioChecks();
+                logAudio("pause");
+            } else {
+                stopAudio();
+            }
         });
     }
 

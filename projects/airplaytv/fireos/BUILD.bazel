@@ -1,10 +1,11 @@
 load("//bazel/android:defs.bzl", "android_apk")
 
-# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml MainActivity.java Backdrop.java Discovery.java MirrorDecoder.java NativeBridge.java PictureControls.java Receiver.java jni=@airplay_engine//:receiver
+# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml AudioBacklog.java MainActivity.java Backdrop.java Discovery.java MirrorDecoder.java NativeBridge.java PictureControls.java Receiver.java jni=@airplay_engine//:receiver
 
 android_apk(
     name = "receiver",
     srcs = [
+        "AudioBacklog.java",
         "Backdrop.java",
         "Discovery.java",
         "MainActivity.java",
