@@ -253,7 +253,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         main.postDelayed(checkAudio, 1000);
     }
 
-    // Offsets match the patched 58-byte packed AudioDebugData. No audio samples.
+    // Offsets match the patched 62-byte packed AudioDebugData. No audio samples.
     private void logAudio(String phase) {
         if (closed || !audioStarted || !bridge.nativeServerAudioDebug(handle, audioStats)) return;
         long ptsNs = audioStats.getLong(32);
@@ -266,8 +266,9 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
                 + " packets=" + (audioStats.getInt(20) & 0xffffffffL)
                 + " decodedFrames=" + (audioStats.getInt(24) & 0xffffffffL)
                 + " requestedFrames=" + (audioStats.getInt(28) & 0xffffffffL)
-                + " packetAgeMs=" + age + " held=" + (audioStats.getShort(48) & 0xffff)
-                + " xruns=" + audioStats.getInt(50) + " decodeErrors=" + audioStats.getInt(54));
+                + " packetAgeMs=" + age + " held=" + (audioStats.getShort(52) & 0xffff)
+                + " xruns=" + audioStats.getInt(54) + " decodeErrors=" + audioStats.getInt(58)
+                + " resyncMs=" + (audioStats.getInt(40) & 0xffffffffL) * 1000L / 44100L);
     }
 
     private void stopAudio() {

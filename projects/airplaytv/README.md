@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.10 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.11 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -52,6 +52,17 @@ can still overflow. Watch for rising `adjustedCallbacks` as `backlogMs` falls.
 `drops` includes short writes and late packets. `silenceGaps` counts timestamp
 gaps filled by the engine. Neither measures audible silence at the speaker.
 Allow 20 seconds of playback after each resume.
+
+After an underrun, a burst starting over 350 ms late can trigger one
+crossfade. The decoder must first see continuous timestamps catch up to
+110–150 ms ahead of the TV clock. With at least 500 ms still queued at that
+point, the output callback skips stale audio, retains at least 160 ms and
+blends the old and new waveforms for 8 ms. This can skip words. It does not
+stop the output or insert silence. Missing timestamps, smaller queues or a
+burst still behind real time use gradual catch-up. `resyncMs` is cumulative
+audio skipped this way. Listen for gaps or lost speech and check whether the
+counter rises when the lag clears.
+
 Compare successive samples of the cumulative packet, decoded frame and output
 request counters. Both frame counts use 44.1 kHz, including output requests
 during silence. A jump in packets and decoded frames together suggests a

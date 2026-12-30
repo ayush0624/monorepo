@@ -1,10 +1,71 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
+#include <ctime>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+
+// The decoder can deliver seconds of old PCM at once after starvation.
+// Publish a position only once the same burst reaches live audio. The
+// producer never moves the read cursor or discards an arriving packet.
+class ResumeBurst {
+public:
+    using Clock = int64_t (*)();
+    static int64_t realtimeNs() {
+        // AirPlay local PTS uses Unix time, not the monotonic callback clock.
+        timespec ts{};
+        if (clock_gettime(CLOCK_REALTIME, &ts) != 0) return 0;
+        return int64_t(ts.tv_sec) * 1000000000LL + ts.tv_nsec;
+    }
+    explicit ResumeBurst(Clock clock) : clock(clock) {}
+
+private:
+    const Clock clock;
+    // Stereo sample positions are even, including across counter wrap.
+    static constexpr size_t none = 1;
+    std::atomic<size_t> marker{none};
+    std::atomic<bool> tracking{false};  // Output restart may reset during decode.
+
+public:
+    void cancel() { tracking.store(false, std::memory_order_relaxed); }
+
+    void observe(int64_t ptsNs, bool restarted, size_t end) {
+        if (!restarted && !tracking.load(std::memory_order_relaxed)) return;
+
+        const int64_t now = clock();
+        if (!now) return cancel();
+        constexpr int64_t ms = 1000000;
+        if (restarted) {
+            tracking = ptsNs >= now - 8000 * ms && ptsNs < now - 350 * ms;
+            return;
+        }
+        if (ptsNs < now + 110 * ms) return;
+        cancel();
+        // A large forward timestamp jump is not evidence of live playback.
+        if (ptsNs <= now + 150 * ms) marker.store(end, std::memory_order_release);
+    }
+
+    void reset() {
+        cancel();
+        marker.store(none, std::memory_order_relaxed);
+    }
+
+    // Consumer only. Keep at least 160 ms including the crossfade, and
+    // always enough for this callback plus a full playout cushion.
+    template<class Ring>
+    size_t take(const Ring &ring, size_t need, size_t target) {
+        if (marker.load(std::memory_order_acquire) == none) return 0;
+        const size_t end = marker.exchange(none, std::memory_order_acquire);
+        const size_t queued = end - ring.head();
+        constexpr size_t samplesPerSecond = 44100 * 2;
+        const size_t reserve = std::max(samplesPerSecond * 160 / 1000, target + need + samplesPerSecond / 50);
+        if (queued > ring.available() || queued < samplesPerSecond / 2 || queued <= reserve) return 0;
+        return queued - reserve;
+    }
+};
 
 // Consumer-only, for the pinned receiver's 44.1 kHz stereo PCM stream.
 // No allocations, locks or changes to the device's output rate.
@@ -15,6 +76,23 @@ class Catchup {
     static constexpr size_t maxAdvance = 176;
     int16_t scratch[2 * (block + maxAdvance + search)];
     size_t pending = 0;
+
+    // Keep the end of any partially delivered block, then blend the old
+    // and new waveforms over 8 ms. Both channels use the same ramp.
+    template<class Ring>
+    void splice(Ring &ring, size_t skip) {
+        int16_t old[2 * overlap];
+        ring.peek(old, 2 * overlap);
+        ring.skip(skip);
+        ring.read(scratch, 2 * block);
+        for (int i = 0; i < int(overlap); ++i) {
+            for (int channel = 0; channel < 2; ++channel) {
+                const int j = 2 * i + channel;
+                scratch[j] = old[j] + (scratch[j] - old[j]) * i / (int(overlap) - 1);
+            }
+        }
+        pending = 2 * block;
+    }
 
     // Find a similar waveform in both channels at the same offset. Crossfade
     // overlapping sections rather than splicing across a sample discontinuity.
@@ -49,9 +127,10 @@ class Catchup {
 
 public:
     void reset() { pending = 0; }
+    bool willRead(size_t need) const { return pending < need; }
 
     template<class Ring>
-    size_t read(Ring &ring, int16_t *out, size_t need, size_t target, bool &adjusted) {
+    size_t read(Ring &ring, int16_t *out, size_t need, size_t target, bool &adjusted, size_t skip = 0) {
         size_t done = 0;
         // Bound the search even if seconds of digital silence arrive at once.
         size_t quietBudget = 32 * block;
@@ -61,6 +140,12 @@ public:
                 memcpy(out + done, scratch + 2 * block - pending, n * sizeof(int16_t));
                 done += n;
                 pending -= n;
+                continue;
+            }
+            if (skip) {
+                splice(ring, skip);
+                skip = 0;
+                adjusted = true;
                 continue;
             }
             const size_t available = ring.available();
