@@ -1,0 +1,15 @@
+load("@//projects/airplaytv/fireos:native/abi.bzl", "ABI_BY_CPU", "RUNTIME_LIBRARIES")
+
+RECEIVER_FILES = [
+    "lib/%s/%s" % (abi, library)
+    for abi in ABI_BY_CPU.values()
+    for library in RUNTIME_LIBRARIES
+]
+
+exports_files(RECEIVER_FILES)
+
+filegroup(
+    name = "receiver",
+    srcs = RECEIVER_FILES,
+    visibility = ["//visibility:public"],
+)

@@ -1,11 +1,15 @@
 load("//bazel/android:defs.bzl", "android_apk")
 
-# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml MainActivity.java
+# gazelle:java_test_mode file
 
 android_apk(
     name = "receiver",
-    srcs = ["MainActivity.java"],
     custom_package = "com.ayush0624.airplaytv",
+    jni = [
+        "@airplay_engine//:receiver",
+        "@airplay_audio//:bridge",
+    ],
     manifest = "AndroidManifest.xml",
     visibility = ["//visibility:public"],
+    deps = ["//projects/airplaytv/fireos/java/app"],
 )

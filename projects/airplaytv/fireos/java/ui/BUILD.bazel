@@ -1,0 +1,19 @@
+load("@rules_java//java:defs.bzl", "java_library", "java_test")
+
+# gazelle:java_module_granularity module
+
+java_library(
+    name = "ui",
+    srcs = ["PictureSize.java"],
+    visibility = ["//:__subpackages__"],
+)
+
+java_test(
+    name = "com_ayush0624_airplaytv_ui_PictureSizeTest",
+    srcs = ["test/PictureSizeTest.java"],
+    test_class = "com.ayush0624.airplaytv.ui.PictureSizeTest",
+    deps = [
+        ":ui",
+        "@jvm_deps//:junit_junit",
+    ],
+)

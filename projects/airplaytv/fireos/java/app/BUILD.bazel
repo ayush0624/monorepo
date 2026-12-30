@@ -1,0 +1,21 @@
+load("//bazel/android:defs.bzl", "android_library")
+
+# gazelle:map_kind java_library android_library //bazel/android:defs.bzl
+# gazelle:resolve_regexp java ^android[.] @androidsdk//:sdk
+
+android_library(
+    name = "app",
+    srcs = [
+        "MainActivity.java",
+        "NativeBridge.java",
+        "Receiver.java",
+    ],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//projects/airplaytv/fireos/java/app/discovery",
+        "//projects/airplaytv/fireos/java/app/ui",
+        "//projects/airplaytv/fireos/java/app/video",
+        "//projects/airplaytv/fireos/java/receiver",
+        "@androidsdk//:sdk",
+    ],
+)

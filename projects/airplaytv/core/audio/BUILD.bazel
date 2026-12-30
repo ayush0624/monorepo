@@ -1,0 +1,15 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# gazelle:cc_group unit
+
+cc_library(
+    name = "catchup",
+    hdrs = ["catchup.h"],
+    visibility = ["//visibility:public"],
+)
+
+cc_test(
+    name = "catchup_test",
+    srcs = ["catchup_test.cc"],
+    deps = [":catchup"],
+)
