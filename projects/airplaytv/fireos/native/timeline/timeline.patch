@@ -5,7 +5,7 @@
 -
 +
  #include "audio_time.h"
-+#include "catchup.h"
++#include "projects/airplaytv/fireos/native/timeline/timeline.h"
 -
 +
  /*
@@ -62,7 +62,7 @@
      // cushion policy lives in mTracker; timeline reads mTracker.target() live
 -    TimelineBuffer(int sampleRate, int channels, int staticCushionMs, int percentilePct)
 +    TimelineBuffer(int sampleRate, int channels, int staticCushionMs, int percentilePct,
-+                   ResumeBurst::Clock clock = ResumeBurst::realtimeNs)
++                   TimelineRecovery::Clock clock = TimelineRecovery::realtimeNs)
          : mSampleRate(sampleRate),
            mChannels(channels),
            mTracker(sampleRate, channels, staticCushionMs, percentilePct),
@@ -70,7 +70,7 @@
 -          // of largest reachable cushion + one throttle window of overshoot (trims are
 -          // throttled), 2x slack
 -          mRing(2 * capOf(mTracker.ceil()) + (size_t)sampleRate * TRIM_THROTTLE_MS / 1000 * channels) {}
-+          mResume(clock),
++          mRecovery(channels, clock),
 +          // Reserve space for resume bursts without changing the playout target.
 +          mRing((size_t)sampleRate * 8 * channels) {}
 -
@@ -92,7 +92,7 @@
          // pts 0 = sender clock not NTP synced yet
          if (ptsNs == 0) {
 -            mRing.write(pcm, samples);
-+            mResume.cancel();
++            mRecovery.cancel();
 +            if (mRing.write(pcm, samples) != samples) mMetrics.countDrop();
              return;
          }
@@ -107,7 +107,7 @@
              mExpectedPtsNs = ptsNs;
          }
          const int64_t gapNs = ptsNs - mExpectedPtsNs;
-+        if (gapNs > SLACK_NS || gapNs < -SLACK_NS) mResume.cancel();
++        if (gapNs > SLACK_NS || gapNs < -SLACK_NS) mRecovery.cancel();
 -
 +
          // large gap: possible discontinuity or clock shift. reanchor() must precede
@@ -119,9 +119,9 @@
 -        mRing.write(pcm, samples);
 +        if (mRing.write(pcm, samples) != samples) {
 +            mMetrics.countDrop();
-+            mResume.cancel();
++            mRecovery.cancel();
 +        } else {
-+            mResume.observe(ptsNs, restarted, mRing.tail());
++            mRecovery.observe(ptsNs, restarted, mRing.tail());
 +        }
          mExpectedPtsNs = ptsNs + durNs;
      }
@@ -157,16 +157,14 @@
          // prebuffer: hold output until cushion fills, builds jitter headroom
          if (mPriming) {
              const size_t buffered = mRing.available();
-@@ -305,11 +310,14 @@
+@@ -305,11 +310,12 @@
              mPrimeSilenceFrames = 0;
          }
 -
 +
 -        const size_t got = mRing.read(out, need);
 +        bool adjusted = false;
-+        const size_t skip = mCatchup.willRead(need) ? mResume.take(mRing, need, tuned) : 0;
-+        const size_t got = mCatchup.read(mRing, out, need, tuned, adjusted, skip);
-+        if (skip) mResyncFrames.fetch_add(skip / mChannels, std::memory_order_relaxed);
++        const size_t got = mRecovery.read(mRing, out, need, tuned, adjusted);
 +        if (adjusted) mMetrics.countTrim();
          if (got < need) {
              memset(out + got, 0, (need - got) * sizeof(int16_t));
@@ -175,23 +173,23 @@
              mUnderran.store(true, std::memory_order_relaxed);  // producer re-anchors
              mMetrics.countUnderrun();
          }
-@@ -321,11 +329,12 @@
+@@ -321,11 +327,12 @@
 -
 +
      // rebuild prebuffer cushion before resuming, e.g. after output stream restart;
      // must not run concurrently with read()
 -    void reprime() { mPriming = true; }
-+    void reprime() { mCatchup.reset(); mResume.reset(); mPriming = true; }
++    void reprime() { mRecovery.reset(); mPriming = true; }
 -
 +
      // drop buffered audio + rebuild cushion, so resume after pause doesn't play stale
      // tail; only while output callback is stopped (skip() is consumer-side)
      void flushAndReprime() {
-+        mCatchup.reset(); mResume.reset();
++        mRecovery.reset();
          mRing.skip(mRing.available());
          mPriming = true;
      }
-@@ -335,50 +344,50 @@
+@@ -335,50 +342,48 @@
          uint16_t backlogMs;         // bounded by ring (few seconds)
          uint16_t tunedCushionMs;    // bounded by MAX_CUSHION_MS
          TimelineMetrics::Debug metrics;
@@ -208,7 +206,7 @@
 +        d.decodedFrames = mDecodedFrames.load(std::memory_order_relaxed);
 +        d.requestedFrames = mRequestedFrames.load(std::memory_order_relaxed);
 +        d.packetPtsNs = mPacketPtsNs.load(std::memory_order_relaxed);
-+        d.resyncFrames = mResyncFrames.load(std::memory_order_relaxed);
++        d.resyncFrames = mRecovery.resyncFrames();
          return d;
      }
 -
@@ -246,9 +244,7 @@
      const int mSampleRate;
      const int mChannels;
      DelayTracker mTracker;               // owns cushion policy; read live each read()
-+    Catchup mCatchup;
-+    ResumeBurst mResume;
-+    std::atomic<uint32_t> mResyncFrames{0};
++    TimelineRecovery mRecovery;
      SpscRing mRing;
      TimelineMetrics mMetrics;
 +    std::atomic<uint32_t> mPackets{0}, mDecodedFrames{0}, mRequestedFrames{0};

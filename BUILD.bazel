@@ -18,6 +18,7 @@ gazelle_binary(
     languages = [
         # List of language plugins.
         "@gazelle//language/proto",
+        "@gazelle_cc//language/cc",
         "@gazelle//language/go",
         "//bazel/homebrew/gazelle",
         "//bazel/swift/gazelle",

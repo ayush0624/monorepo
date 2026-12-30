@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv;
+package com.ayush0624.airplaytv.receiver;
 
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;

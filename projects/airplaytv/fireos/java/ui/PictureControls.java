@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv;
+package com.ayush0624.airplaytv.ui;
 
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
@@ -10,15 +10,16 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 /** TV-local settings. Preview on the existing surface without renegotiating the stream. */
-final class PictureControls {
+public final class PictureControls {
     private final FrameLayout root;
     private final SurfaceView video;
     private final SharedPreferences settings;
     private final TextView panel;
     private final View border;
-    private int width, height, percent;
+    private int width, height;
+    private PictureSize preview;
 
-    PictureControls(FrameLayout root, SurfaceView video, SharedPreferences settings) {
+    public PictureControls(FrameLayout root, SurfaceView video, SharedPreferences settings) {
         this.root = root;
         this.video = video;
         this.settings = settings;
@@ -49,31 +50,27 @@ final class PictureControls {
     }
 
     private void restore() {
-        percent = settings.getInt("picturePercent", 100);
+        preview = new PictureSize(settings.getInt("picturePercent", PictureSize.FULL));
     }
 
-    void size(int width, int height) {
+    public void size(int width, int height) {
         this.width = width;
         this.height = height;
         layout();
     }
 
-    static float scale(int screenWidth, int screenHeight, int width, int height, int percent) {
-        return Math.min(screenWidth / (float) width, screenHeight / (float) height) * (percent / 100f);
-    }
-
     private void layout() {
-        if (width <= 0 || height <= 0 || root.getWidth() == 0 || root.getHeight() == 0) return;
-        float scale = scale(root.getWidth(), root.getHeight(), width, height, percent);
-        int w = Math.round(width * scale);
-        int h = Math.round(height * scale);
+        PictureSize.Bounds bounds = preview.fit(root.getWidth(), root.getHeight(), width, height);
+        if (bounds == null) return;
+        int w = bounds.width;
+        int h = bounds.height;
         if (video.getLayoutParams().width != w || video.getLayoutParams().height != h) {
             video.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
             border.setLayoutParams(new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
         }
     }
 
-    void cancel() {
+    public void cancel() {
         if (panel.getVisibility() != View.VISIBLE) return;
         restore();
         layout();
@@ -81,7 +78,7 @@ final class PictureControls {
         border.setVisibility(View.GONE);
     }
 
-    boolean handle(int key, KeyEvent event) {
+    public boolean handle(int key, KeyEvent event) {
         boolean select = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER;
         if (panel.getVisibility() != View.VISIBLE) {
             if (!select) return false;
@@ -90,16 +87,16 @@ final class PictureControls {
             border.setVisibility(View.VISIBLE);
         } else if (select || key == KeyEvent.KEYCODE_BACK) {
             if (event.getRepeatCount() != 0) return true;
-            if (select) settings.edit().putInt("picturePercent", percent).apply();
+            if (select) settings.edit().putInt("picturePercent", preview.percent()).apply();
             cancel();
             return true;
         } else if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            percent = Math.max(80, Math.min(100, percent + (key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1)));
+            preview.adjust(key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
             layout();
         } else {
             return false;
         }
-        panel.setText("←   Picture size   " + percent + "%   →"
+        panel.setText("←   Picture size   " + preview.percent() + "%   →"
                 + "\nSelect to save     Back to cancel");
         return true;
     }

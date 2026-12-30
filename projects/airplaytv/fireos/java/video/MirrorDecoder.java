@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv;
+package com.ayush0624.airplaytv.video;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
@@ -12,8 +12,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 
 /** Decodes one Annex B access unit per native callback into a caller-owned surface. */
-final class MirrorDecoder implements AutoCloseable {
-    interface Listener {
+public final class MirrorDecoder implements AutoCloseable {
+    public interface Listener {
         void firstFrame();
         void failed(String reason);
     }
@@ -34,21 +34,14 @@ final class MirrorDecoder implements AutoCloseable {
     private final long[] inputTimes = new long[64];
     private long samples, totalNs, maxNs;
 
-    // Check more often in the first half of a 60 Hz interval, then back off
-    // while the sender is idle.
-    static int pollDelay(long ageMs) {
-        if (ageMs >= 16) return 4;
-        return ageMs < 8 ? 1 : 2;
-    }
-
-    MirrorDecoder(Surface surface, Listener listener) {
+    public MirrorDecoder(Surface surface, Listener listener) {
         this.surface = surface;
         this.listener = listener;
         thread.start();
         output = new Handler(thread.getLooper());
     }
 
-    synchronized void size(int width, int height) {
+    public synchronized void size(int width, int height) {
         if (width <= 0 || height <= 0 || (width == this.width && height == this.height)) return;
         reset();
         this.width = width;
@@ -57,7 +50,7 @@ final class MirrorDecoder implements AutoCloseable {
 
     // Overlap codec initialization with stream setup. Never hold the native
     // connection thread waiting for hardware, or feed inter frames before SPS.
-    synchronized void prepare() {
+    public synchronized void prepare() {
         int session = generation;
         output.post(() -> {
             synchronized (this) {
@@ -72,10 +65,10 @@ final class MirrorDecoder implements AutoCloseable {
         });
     }
 
-    synchronized void feed(byte[] data, long ntpTimeNs) {
+    public synchronized void feed(byte[] data, long ntpTimeNs) {
         if (closed || !surface.isValid()) return;
         try {
-            if (received == 0 && !hasKeyframe(data)) return;
+            if (received == 0 && !VideoFrames.hasKeyframe(data)) return;
             if (codec == null) {
                 start();
             }
@@ -107,20 +100,10 @@ final class MirrorDecoder implements AutoCloseable {
             // A static desktop can stop sending before the final output is ready.
             lastInput = SystemClock.uptimeMillis();
             output.removeCallbacks(drainTail);
-            if (decoded < received) output.postDelayed(drainTail, pollDelay(0));
+            if (decoded < received) output.postDelayed(drainTail, VideoFrames.pollDelay(0));
         } catch (IOException | RuntimeException error) {
             fail(error);
         }
-    }
-
-    static boolean hasKeyframe(byte[] data) {
-        for (int i = 2; i + 1 < data.length; i++) {
-            if (data[i] == 1 && data[i - 1] == 0 && data[i - 2] == 0) {
-                int type = data[i + 1] & 31;
-                if (type == 7 || type == 5) return true;
-            }
-        }
-        return false;
     }
 
     private void start() throws IOException {
@@ -144,7 +127,7 @@ final class MirrorDecoder implements AutoCloseable {
             // monitor from MediaCodec, which holds a listener lock on Android 7.
             long age = SystemClock.uptimeMillis() - lastInput;
             if (decoded < received && age < 150) {
-                output.postDelayed(drainTail, pollDelay(age));
+                output.postDelayed(drainTail, VideoFrames.pollDelay(age));
             }
         } catch (RuntimeException error) {
             fail(error);
@@ -208,7 +191,7 @@ final class MirrorDecoder implements AutoCloseable {
         listener.failed("Video decoder failed.");
     }
 
-    synchronized void reset() {
+    public synchronized void reset() {
         generation++;
         if (codec == null) return;
         logStats();

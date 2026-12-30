@@ -21,47 +21,28 @@ def _sources(ctx):
 
     # Only compile the JNI and audio layer. The protocol and FFmpeg libraries
     # come from the published APK. Match the upstream callback ABI exactly.
-    ctx.patch(Label("//projects/airplaytv/fireos:callbacks.patch"), strip = 1)
-    ctx.patch(Label("//projects/airplaytv/fireos:timeline.patch"), strip = 1)
-    ctx.file("server/app/src/main/cpp/catchup.h", ctx.read(Label("//projects/airplaytv/fireos:catchup.h")))
+    ctx.patch(Label("//projects/airplaytv/fireos:native/callbacks.patch"), strip = 1)
+    ctx.patch(Label("//projects/airplaytv/fireos/native/timeline:timeline.patch"), strip = 1)
     ctx.file("config/libavutil/avconfig.h", "#define AV_HAVE_BIGENDIAN 0\n#define AV_HAVE_FAST_UNALIGNED 1\n")
     # Give our JNI entry points unique names alongside the bundled originals.
     bridge = "server/app/src/main/cpp/native_bridge.cpp"
     ctx.file(bridge, ctx.read(bridge).replace("Java_io_github_jqssun_airplay_bridge_NativeBridge_", "Java_com_ayush0624_airplaytv_NativeBridge_"))
     ctx.file("exports.map", "{ global: Java_com_ayush0624_airplaytv_NativeBridge_*; local: *; };\n")
-    ctx.file("catchup_test.cc", ctx.read(Label("//projects/airplaytv/fireos:catchup_test.cc")))
     ctx.file("BUILD.bazel", """
-load("@rules_cc//cc:cc_test.bzl", "cc_test")
-load("@//projects/airplaytv/fireos:audio_build.bzl", "audio_bridge")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@//projects/airplaytv/fireos:native/audio_build.bzl", "audio_bridge")
 
-audio_bridge(
-    name = "bridge",
-    srcs = glob([
-        "server/app/src/main/cpp/*.h",
-        "server/app/src/main/cpp/native_bridge.cpp",
-        "server/app/src/main/cpp/audio_engine.cpp",
-        "server/app/src/main/cpp/android_raop_callbacks.c",
-        "ux/lib/**/*.h",
-        "ffmpeg/libavcodec/*.h",
-        "ffmpeg/libavutil/*.h",
-        "prefab/modules/oboe/include/**/*.h",
-        "config/libavutil/avconfig.h",
-        "exports.map",
-    ]),
-    libs = "@airplay_engine//:receiver",
+audio_bridge(name = "bridge")
+
+cc_library(
+    name = "timeline",
     visibility = ["//visibility:public"],
-)
-
-cc_test(
-    name = "catchup_test",
-    srcs = [
-        "catchup_test.cc",
+    hdrs = [
         "server/app/src/main/cpp/audio_time.h",
-        "server/app/src/main/cpp/catchup.h",
         "server/app/src/main/cpp/timeline_buffer.h",
     ],
     includes = ["server/app/src/main/cpp"],
-    copts = ["-std=c++17"],
+    deps = ["@//projects/airplaytv/fireos/native/timeline:timeline"],
 )
 """)
 

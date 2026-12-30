@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv;
+package com.ayush0624.airplaytv.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -12,7 +12,7 @@ import android.view.View;
 import java.util.Random;
 
 /** A static twilight panorama. The valley opens toward the light, away from the text. */
-final class Backdrop extends View {
+public final class Backdrop extends View {
     private static final int WIDTH = 1920;
     private static final int HEIGHT = 1080;
     private static final Shader.TileMode CLAMP = Shader.TileMode.CLAMP;
@@ -30,7 +30,7 @@ final class Backdrop extends View {
     private final Path skyLights = new Path();
     private final Ridge[] ridges;
 
-    Backdrop(Context context) {
+    public Backdrop(Context context) {
         super(context);
         Random random = new Random(24);
         stars.setColor(0x85fff6e5);

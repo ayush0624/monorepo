@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv;
+package com.ayush0624.airplaytv.receiver;
 
 import android.app.Activity;
 import android.content.Context;
@@ -11,15 +11,17 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
 
+import com.ayush0624.airplaytv.NativeBridge;
+import com.ayush0624.airplaytv.video.MirrorDecoder;
+
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.security.SecureRandom;
-import java.util.function.IntUnaryOperator;
 
 /** Owns one foreground receiver session, bound to the lifetime of its surface. */
-final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
-    interface Listener {
+public final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
+    public interface Listener {
         void ready(String name);
         void pin(String code);
         void connecting();
@@ -52,7 +54,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
     private int connections;
     private volatile float volumeDb;
 
-    Receiver(Activity activity, Surface surface, Listener listener) {
+    public Receiver(Activity activity, Surface surface, Listener listener) {
         context = activity.getApplicationContext();
         this.listener = listener;
         discovery = new Discovery(context.getSystemService(NsdManager.class),
@@ -86,10 +88,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
             id = new SecureRandom().nextLong();
             preferences.edit().putLong("address", id).apply();
         }
-        byte[] bytes = new byte[6];
-        for (int i = 0; i < bytes.length; i++) bytes[i] = (byte) (id >>> (8 * i));
-        bytes[0] = (byte) ((bytes[0] & 0xfc) | 2);
-        return bytes;
+        return ReceiverEndpoint.address(id);
     }
 
     private static int audioProperty(AudioManager manager, String property) {
@@ -100,17 +99,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         }
     }
 
-    // Other Fire TV services can own 7000. Bind directly to avoid a race between
-    // probing and starting. A zero request would just select 7000 again in JNI.
-    static int listen(IntUnaryOperator bind) {
-        for (int port = 7000; port <= 7009; port++) {
-            int bound = bind.applyAsInt(port);
-            if (bound > 0) return bound;
-        }
-        return -1;
-    }
-
-    void start() {
+    public void start() {
         if (closed || started) return;
         try {
             bridge = new NativeBridge();
@@ -136,7 +125,7 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
             bridge.nativeSetFeature(handle, AUDIO_FEATURE, true);
             bridge.nativeSetPlist(handle, "maxFPS", FPS);
             bridge.nativeSetDisplaySize(handle, 1920, 1080, FPS);
-            int port = listen(candidate -> bridge.nativeStart(handle, candidate));
+            int port = ReceiverEndpoint.listen(candidate -> bridge.nativeStart(handle, candidate));
             if (port <= 0) {
                 fail("Could not listen on ports 7000–7009.");
                 return;

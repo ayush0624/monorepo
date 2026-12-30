@@ -59,3 +59,38 @@ _jni_archive = rule(
         "_zipper": attr.label(default = "@bazel_tools//tools/zip:zipper", executable = True, cfg = "exec"),
     },
 )
+
+def _abi_platforms_impl(_settings, attr):
+    return {
+        abi: {"//command_line_option:platforms": str(Label("@rules_android//:" + abi))}
+        for abi in attr.abis
+    }
+
+_abi_platforms = transition(
+    implementation = _abi_platforms_impl,
+    inputs = [],
+    outputs = ["//command_line_option:platforms"],
+)
+
+def _android_shared_library_impl(ctx):
+    files = []
+    for abi, target in ctx.split_attr.library.items():
+        library = target[DefaultInfo].files.to_list()
+        if len(library) != 1 or not library[0].basename.endswith(".so"):
+            fail("Expected a single shared library for %s" % abi)
+        output = ctx.actions.declare_file(ctx.label.name + "/" + abi + "/" + library[0].basename)
+        ctx.actions.symlink(output = output, target_file = library[0])
+        files.append(output)
+    return [DefaultInfo(files = depset(files))]
+
+android_shared_library = rule(
+    doc = "Build a rules_cc shared library for each requested Android ABI.",
+    implementation = _android_shared_library_impl,
+    attrs = {
+        "library": attr.label(mandatory = True, cfg = _abi_platforms),
+        "abis": attr.string_list(mandatory = True, allow_empty = False),
+        "_allowlist_function_transition": attr.label(
+            default = "@bazel_tools//tools/allowlists/function_transition_allowlist",
+        ),
+    },
+)

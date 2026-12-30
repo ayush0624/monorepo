@@ -1,0 +1,17 @@
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+
+# gazelle:cc_group unit
+# gazelle:resolve cc timeline_buffer.h @airplay_audio//:timeline
+
+cc_test(
+    name = "timeline_test",
+    srcs = ["timeline_test.cc"],
+    deps = ["@airplay_audio//:timeline"],
+)
+
+cc_library(
+    name = "timeline",
+    hdrs = ["timeline.h"],
+    visibility = ["//visibility:public"],
+    deps = ["//projects/airplaytv/core/audio:catchup"],
+)
