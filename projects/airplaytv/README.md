@@ -1,6 +1,6 @@
 # AirPlayTV
 
-Build 0.4.9 receives AirPlay screen mirroring while the app is open on Fire OS.
+Build 0.4.10 receives AirPlay screen mirroring while the app is open on Fire OS.
 It requests H.264 at up to 1080p60 with audio and on-screen PIN pairing.
 Actual frame rate depends on the sender, network and decoder. Direct video
 handoff and protected playback are outside this test.
@@ -52,6 +52,13 @@ can still overflow. Watch for rising `adjustedCallbacks` as `backlogMs` falls.
 `drops` includes short writes and late packets. `silenceGaps` counts timestamp
 gaps filled by the engine. Neither measures audible silence at the speaker.
 Allow 20 seconds of playback after each resume.
+Compare successive samples of the cumulative packet, decoded frame and output
+request counters. Both frame counts use 44.1 kHz, including output requests
+during silence. A jump in packets and decoded frames together suggests a
+burst upstream of decoding. A stalled decoder can hold packets while decoded
+frames stop advancing. Packet age compares the latest local presentation
+timestamp with the TV clock. A negative age means future presentation.
+The latest packet may be stale while paused.
 
 MirrorDecoder logs mean and maximum receiver processing time in microseconds
 from input handling through surface submission, matched by frame timestamp.

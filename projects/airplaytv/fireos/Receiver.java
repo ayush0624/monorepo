@@ -11,7 +11,6 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
 
-
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -254,13 +253,21 @@ final class Receiver implements AutoCloseable, NativeBridge.Callbacks {
         main.postDelayed(checkAudio, 1000);
     }
 
-    // First fields of the pinned engine's packed AudioDebugData. No audio samples.
+    // Offsets match the patched 58-byte packed AudioDebugData. No audio samples.
     private void logAudio(String phase) {
         if (closed || !audioStarted || !bridge.nativeServerAudioDebug(handle, audioStats)) return;
+        long ptsNs = audioStats.getLong(32);
+        String age = ptsNs == 0 ? "unknown"
+                : Long.toString(System.currentTimeMillis() - ptsNs / 1_000_000L);
         Log.i(TAG, "Audio " + phase + " backlogMs=" + (audioStats.getShort(0) & 0xffff)
                 + " cushionMs=" + (audioStats.getShort(2) & 0xffff)
                 + " adjustedCallbacks=" + audioStats.getInt(4) + " drops=" + audioStats.getInt(8)
-                + " silenceGaps=" + audioStats.getInt(12) + " underruns=" + audioStats.getInt(16));
+                + " silenceGaps=" + audioStats.getInt(12) + " underruns=" + audioStats.getInt(16)
+                + " packets=" + (audioStats.getInt(20) & 0xffffffffL)
+                + " decodedFrames=" + (audioStats.getInt(24) & 0xffffffffL)
+                + " requestedFrames=" + (audioStats.getInt(28) & 0xffffffffL)
+                + " packetAgeMs=" + age + " held=" + (audioStats.getShort(48) & 0xffff)
+                + " xruns=" + audioStats.getInt(50) + " decodeErrors=" + audioStats.getInt(54));
     }
 
     private void stopAudio() {

@@ -88,7 +88,20 @@ void audibleBurst() {
 }
 }  // namespace
 
+void timingCounters() {
+    TimelineBuffer timeline(44100, 2, 90, 95);
+    int16_t samples[384] = {};
+    timeline.notePacket(123456789012345LL);
+    timeline.write(samples, 384, 0);
+    timeline.read(samples, 96);
+    const auto stats = timeline.debugInfo();
+    check(stats.packets == 1 && stats.packetPtsNs == 123456789012345LL, "packet timing");
+    check(stats.decodedFrames == 192 && stats.requestedFrames == 96, "frame units during priming");
+    check(sizeof(stats) == 40, "packed timeline diagnostics");
+}
+
 int main() {
+    timingCounters();
     normalAndReset();
     quietBurst();
     audibleBurst();
