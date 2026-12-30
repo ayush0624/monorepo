@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv.receiver;
+package com.ayush0624.airplaytv.discovery;
 
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
@@ -12,8 +12,8 @@ import java.util.Map;
 /** Advertises both receiver services for the lifetime of the foreground session.
  * Start, close and listener notifications run on the main thread.
  */
-final class Discovery implements AutoCloseable {
-    interface Listener {
+public final class Discovery implements AutoCloseable {
+    public interface Listener {
         void ready(String name);
         void failed(String reason);
     }
@@ -26,13 +26,13 @@ final class Discovery implements AutoCloseable {
     private Registration airPlay;
     private Registration raop;
 
-    Discovery(NsdManager nsd, WifiManager wifi, Listener listener) {
+    public Discovery(NsdManager nsd, WifiManager wifi, Listener listener) {
         this.nsd = nsd;
         this.wifi = wifi;
         this.listener = listener;
     }
 
-    void start(String airPlayName, String raopName, int port,
+    public void start(String airPlayName, String raopName, int port,
             Map<String, String> airPlayTxt, Map<String, String> raopTxt) {
         close();
         try {

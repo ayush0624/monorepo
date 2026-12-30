@@ -1,26 +1,32 @@
 # Android applications
 
-Add directives below the loads and run `bazel run //:autofix`. Repeat
-`android_srcs` and `android_jni` to group inputs by feature. Each group
-names its APK. Inline sources and `jni=LABEL` still work for small apps.
+Use the upstream JVM Gazelle extension to generate `java_library` and
+`java_test` targets for JVM code. Declare the APK packaging target in the application
+BUILD file. Its `deps` should include the entry point library. The manifest
+sets the application ID, SDK levels and version. Put resources under `res/`.
+
+Set `# gazelle:java_test_mode file` at the app root. In the Android-specific
+subtree, map JVM library generation to the Android rule. Keep pure Java
+packages outside that subtree so CI can run their tests without an SDK.
 
 ```starlark
-# gazelle:android_apk demo com.example.demo AndroidManifest.xml
-# gazelle:android_srcs demo MainActivity.java
-# gazelle:android_srcs demo video/Decoder.java video/Frame.java
-# gazelle:android_jni demo @my_repo//:libs
-# gazelle:android_jvm_test frame_test com.example.demo.video.FrameTest video/Frame.java video/FrameTest.java
+# gazelle:map_kind java_library android_library //bazel/android:defs.bzl
+# gazelle:resolve_regexp java ^android[.] @androidsdk//:sdk
 ```
 
-The package controls the generated resource class. The manifest sets the
-application ID, SDK levels and version. Keep one resource tree under `res/`.
-List tests only in the JVM directive. These tests run a Java main class with
-the repository JDK and can exercise code without Android framework imports.
+For a package with local tests, put `# gazelle:java_module_granularity module`
+in that package's BUILD file. Put JUnit classes in its `test/` directory with
+the same Java package declaration. Run `bazel run //:autofix` to infer the
+sources and dependencies. The app and tests share the production library.
+The Android wrapper leaves the framework classpath to the SDK toolchain.
+Only Android targets require platform tools.
 
-[Bazel Android rules](https://github.com/bazelbuild/rules_android) compile the
-library, package resources, generate DEX and sign the debug APK. The SDK
-repository downloads pinned Android archives. Hosts without compatible
-Google tools skip Android packaging and can still run host tests.
+Use `rules_jvm_external` for Maven dependencies. After changing artifacts in
+`MODULE.bazel`, run `REPIN=1 bazel run @jvm_deps//:pin` and rerun autofix.
+
+[Bazel Android rules](https://github.com/bazelbuild/rules_android) package
+resources, generate DEX and sign the debug APK. Hosts without Google's
+packaging binaries can still build Java libraries and run JVM tests.
 
 ## Native libraries
 

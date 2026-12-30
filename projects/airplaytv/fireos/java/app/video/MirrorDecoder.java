@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv.video;
+package com.ayush0624.airplaytv.app.video;
 
 import android.media.MediaCodec;
 import android.media.MediaFormat;
@@ -7,6 +7,8 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
+
+import com.ayush0624.airplaytv.video.VideoFrames;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;

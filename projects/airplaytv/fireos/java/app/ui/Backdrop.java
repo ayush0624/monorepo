@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv.ui;
+package com.ayush0624.airplaytv.app.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;

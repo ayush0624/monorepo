@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv.receiver;
+package com.ayush0624.airplaytv;
 
 import android.app.Activity;
 import android.content.Context;
@@ -11,8 +11,9 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Surface;
 
-import com.ayush0624.airplaytv.NativeBridge;
-import com.ayush0624.airplaytv.video.MirrorDecoder;
+import com.ayush0624.airplaytv.discovery.Discovery;
+import com.ayush0624.airplaytv.receiver.ReceiverEndpoint;
+import com.ayush0624.airplaytv.app.video.MirrorDecoder;
 
 import java.io.File;
 import java.nio.ByteBuffer;

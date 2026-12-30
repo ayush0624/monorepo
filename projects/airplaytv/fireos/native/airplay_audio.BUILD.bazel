@@ -1,0 +1,15 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@//projects/airplaytv/fireos:native/audio_build.bzl", "audio_bridge")
+
+audio_bridge(name = "bridge")
+
+cc_library(
+    name = "timeline",
+    hdrs = [
+        "server/app/src/main/cpp/audio_time.h",
+        "server/app/src/main/cpp/timeline_buffer.h",
+    ],
+    includes = ["server/app/src/main/cpp"],
+    visibility = ["//visibility:public"],
+    deps = ["@//projects/airplaytv/fireos/native/timeline:timeline"],
+)

@@ -1,21 +1,24 @@
-"""Expose a single Java application target to Gazelle."""
+"""Package Java libraries, Android resources and native shared objects."""
 
 load("@androidsdk//:host.bzl", "SUPPORTED")
-load("@rules_android//android:rules.bzl", "android_binary", "android_library")
+load("@rules_android//android:rules.bzl", "android_binary", _android_library = "android_library")
 load("@rules_android//providers:providers.bzl", "AndroidNativeLibsInfo")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 
-def android_apk(name, custom_package, manifest, srcs, jni = [], visibility = None, **kwargs):
-    compatible = [] if SUPPORTED else ["@platforms//:incompatible"]
-    android_library(
-        name = name + "_lib",
-        custom_package = custom_package,
-        srcs = srcs,
-        resource_files = native.glob(["res/**"], allow_empty = True),
-        manifest = manifest,
-        target_compatible_with = compatible,
+def android_library(name, deps = [], **kwargs):
+    """Use the Android SDK only on hosts that can run its build tools."""
+    _android_library(
+        # Gazelle resolves android.* to the SDK. rules_android already puts
+        # it on the boot classpath through its Android toolchain.
+        deps = [dep for dep in deps if dep != "@androidsdk//:sdk"],
+        name = name,
+        target_compatible_with = [] if SUPPORTED else ["@platforms//:incompatible"],
+        **kwargs
     )
-    deps = []
+
+def android_apk(name, custom_package, manifest, deps, jni = [], visibility = None, **kwargs):
+    compatible = [] if SUPPORTED else ["@platforms//:incompatible"]
+    deps = list(deps)
     if jni:
         _jni_archive(
             name = name + "_jni",
@@ -27,7 +30,8 @@ def android_apk(name, custom_package, manifest, srcs, jni = [], visibility = Non
         name = name,
         custom_package = custom_package,
         manifest = manifest,
-        deps = [":" + name + "_lib"] + deps,
+        deps = deps,
+        resource_files = native.glob(["res/**"], allow_empty = True),
         target_compatible_with = compatible,
         visibility = visibility,
         **kwargs

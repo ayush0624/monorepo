@@ -137,7 +137,7 @@ Use this package only for development.
 ```sh
 bazel build //projects/airplaytv/fireos:receiver
 bazel run //projects/airplaytv/deploy -- --check
-bazel test //projects/airplaytv/... //bazel/android/...
+bazel test //projects/airplaytv/...
 ```
 
 Linux ARM64 CI runs the portable Go, JVM and C++ tests. Google's Linux
@@ -153,11 +153,13 @@ lifecycle, decoder output, remote control input and audible sync.
   if the platform exposes PCM and presentation timestamps.
 - `fireos/native/timeline` connects that logic to the pinned receiver queue.
   Its integration test exercises the real patched upstream buffer.
-- `fireos/java` keeps the activity and JNI entry points in the app package.
-  The `receiver`, `video` and `ui` packages own discovery and session lifetime,
-  MediaCodec, and the TV controls respectively.
+- `fireos/java/app` contains the activity, session, JNI entry points and Android
+  adapters for service discovery, MediaCodec and the TV controls.
+  The sibling `receiver`, `video` and `ui` packages contain pure Java logic for
+  endpoint selection, AVC startup and picture sizing.
 - Tests live beside their implementation. Gazelle generates C++ libraries and
-  tests via `gazelle_cc`. Java tests have separate JVM targets and stay out of
+  tests via `gazelle_cc`. The upstream JVM extension generates a library and
+  JUnit targets in each tested Java package. Only the libraries go into
   the APK.
 
 ## Platform boundary

@@ -2,10 +2,12 @@
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("//bazel/android:defs.bzl", "android_shared_library")
+load(":native/abi.bzl", "ABI_BY_CPU", "BRIDGE_LIBRARIES")
 
 def audio_bridge(name):
-    native.config_setting(name = "armv7", constraint_values = ["@platforms//cpu:armv7"])
-    native.config_setting(name = "arm64", constraint_values = ["@platforms//cpu:aarch64"])
+    for cpu in ABI_BY_CPU:
+        native.config_setting(name = cpu, constraint_values = ["@platforms//cpu:" + cpu])
+
     cc_binary(
         name = "libairplay_audio.so",
         srcs = native.glob([
@@ -20,10 +22,10 @@ def audio_bridge(name):
             "config/libavutil/avconfig.h",
         ]) + select({
             ":" + cpu: [
-                "@airplay_engine//:lib/%s/lib%s.so" % (abi, lib)
-                for lib in ["airplay_native", "oboe", "c++_shared"]
+                "@airplay_engine//:lib/%s/%s" % (abi, lib)
+                for lib in BRIDGE_LIBRARIES
             ]
-            for cpu, abi in {"armv7": "armeabi-v7a", "arm64": "arm64-v8a"}.items()
+            for cpu, abi in ABI_BY_CPU.items()
         }),
         deps = ["@//projects/airplaytv/fireos/native/timeline:timeline"],
         includes = ["ux/lib", "config", "ffmpeg", "prefab/modules/oboe/include"],
@@ -46,6 +48,6 @@ def audio_bridge(name):
     android_shared_library(
         name = name,
         library = ":libairplay_audio.so",
-        abis = ["armeabi-v7a", "arm64-v8a"],
+        abis = ABI_BY_CPU.values(),
         visibility = ["//visibility:public"],
     )

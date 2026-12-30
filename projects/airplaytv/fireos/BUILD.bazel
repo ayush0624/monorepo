@@ -1,30 +1,9 @@
-load("@rules_java//java:java_test.bzl", "java_test")
 load("//bazel/android:defs.bzl", "android_apk")
 
-# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml
-# gazelle:android_srcs receiver java/MainActivity.java java/NativeBridge.java
-# gazelle:android_srcs receiver java/receiver/Receiver.java java/receiver/Discovery.java java/receiver/ReceiverEndpoint.java
-# gazelle:android_srcs receiver java/ui/Backdrop.java java/ui/PictureControls.java java/ui/PictureSize.java
-# gazelle:android_srcs receiver java/video/MirrorDecoder.java java/video/VideoFrames.java
-# gazelle:android_jni receiver @airplay_engine//:receiver @airplay_audio//:bridge
-# gazelle:android_jvm_test endpoint_test com.ayush0624.airplaytv.receiver.ReceiverEndpointTest java/receiver/ReceiverEndpoint.java java/receiver/ReceiverEndpointTest.java
-# gazelle:android_jvm_test picture_test com.ayush0624.airplaytv.ui.PictureSizeTest java/ui/PictureSize.java java/ui/PictureSizeTest.java
-# gazelle:android_jvm_test video_test com.ayush0624.airplaytv.video.VideoFramesTest java/video/VideoFrames.java java/video/VideoFramesTest.java
+# gazelle:java_test_mode file
 
 android_apk(
     name = "receiver",
-    srcs = [
-        "java/MainActivity.java",
-        "java/NativeBridge.java",
-        "java/receiver/Discovery.java",
-        "java/receiver/Receiver.java",
-        "java/receiver/ReceiverEndpoint.java",
-        "java/ui/Backdrop.java",
-        "java/ui/PictureControls.java",
-        "java/ui/PictureSize.java",
-        "java/video/MirrorDecoder.java",
-        "java/video/VideoFrames.java",
-    ],
     custom_package = "com.ayush0624.airplaytv",
     jni = [
         "@airplay_engine//:receiver",
@@ -32,37 +11,5 @@ android_apk(
     ],
     manifest = "AndroidManifest.xml",
     visibility = ["//visibility:public"],
-)
-
-java_test(
-    name = "endpoint_test",
-    srcs = [
-        "java/receiver/ReceiverEndpoint.java",
-        "java/receiver/ReceiverEndpointTest.java",
-    ],
-    main_class = "com.ayush0624.airplaytv.receiver.ReceiverEndpointTest",
-    tags = ["android-host"],
-    use_testrunner = False,
-)
-
-java_test(
-    name = "picture_test",
-    srcs = [
-        "java/ui/PictureSize.java",
-        "java/ui/PictureSizeTest.java",
-    ],
-    main_class = "com.ayush0624.airplaytv.ui.PictureSizeTest",
-    tags = ["android-host"],
-    use_testrunner = False,
-)
-
-java_test(
-    name = "video_test",
-    srcs = [
-        "java/video/VideoFrames.java",
-        "java/video/VideoFramesTest.java",
-    ],
-    main_class = "com.ayush0624.airplaytv.video.VideoFramesTest",
-    tags = ["android-host"],
-    use_testrunner = False,
+    deps = ["//projects/airplaytv/fireos/java/app"],
 )

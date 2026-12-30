@@ -13,6 +13,18 @@ bazel_dep(name = "rules_python", version = "1.8.0")
 bazel_dep(name = "rules_go", version = "0.62.0")
 bazel_dep(name = "gazelle", version = "0.53.0")
 bazel_dep(name = "gazelle_cc", version = "0.6.0")
+bazel_dep(name = "contrib_rules_jvm", version = "0.35.0")
+bazel_dep(name = "rules_jvm_external", version = "6.10")
+
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "jvm_deps",
+    lock_file = "//:maven_install.json",
+    artifacts = ["junit:junit:4.13.2"],
+    repositories = ["https://repo.maven.apache.org/maven2"],
+)
+use_repo(maven, "jvm_deps")
+
 bazel_dep(name = "rules_python_gazelle_plugin", version = "1.6.3")
 bazel_dep(name = "rules_uv", version = "0.88.0")
 bazel_dep(name = "rules_oci", version = "2.2.6")
@@ -145,15 +157,7 @@ use_repo(java_toolchains, "remote_java_tools")
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 http_archive(
     name = "airplay_engine",
-    build_file_content = """
-LIBRARIES = ["libairplay_native.so", "libc++_shared.so", "libcrypto.so", "liboboe.so"]
-exports_files(["lib/" + abi + "/" + lib for abi in ["armeabi-v7a", "arm64-v8a"] for lib in LIBRARIES])
-filegroup(
-    name = "receiver",
-    srcs = ["lib/" + abi + "/" + lib for abi in ["armeabi-v7a", "arm64-v8a"] for lib in LIBRARIES],
-    visibility = ["//visibility:public"],
-)
-""",
+    build_file = "//projects/airplaytv/fireos:native/airplay_engine.BUILD.bazel",
     sha256 = "b8c7c595ed93f91562feedce92c27800f08f9c84df424f6ac2045e82324cf2a4",
     type = "zip",
     urls = ["https://github.com/jqssun/android-airplay-server/releases/download/v0.0.36/app-release.apk"],

@@ -13,9 +13,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.ayush0624.airplaytv.receiver.Receiver;
-import com.ayush0624.airplaytv.ui.Backdrop;
-import com.ayush0624.airplaytv.ui.PictureControls;
+import com.ayush0624.airplaytv.app.ui.Backdrop;
+import com.ayush0624.airplaytv.app.ui.PictureControls;
 
 /** A foreground receiver. Back or Home ends the network session. */
 public final class MainActivity extends Activity implements SurfaceHolder.Callback, Receiver.Listener {

@@ -28,22 +28,6 @@ def _sources(ctx):
     bridge = "server/app/src/main/cpp/native_bridge.cpp"
     ctx.file(bridge, ctx.read(bridge).replace("Java_io_github_jqssun_airplay_bridge_NativeBridge_", "Java_com_ayush0624_airplaytv_NativeBridge_"))
     ctx.file("exports.map", "{ global: Java_com_ayush0624_airplaytv_NativeBridge_*; local: *; };\n")
-    ctx.file("BUILD.bazel", """
-load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@//projects/airplaytv/fireos:native/audio_build.bzl", "audio_bridge")
-
-audio_bridge(name = "bridge")
-
-cc_library(
-    name = "timeline",
-    visibility = ["//visibility:public"],
-    hdrs = [
-        "server/app/src/main/cpp/audio_time.h",
-        "server/app/src/main/cpp/timeline_buffer.h",
-    ],
-    includes = ["server/app/src/main/cpp"],
-    deps = ["@//projects/airplaytv/fireos/native/timeline:timeline"],
-)
-""")
+    ctx.symlink(Label("//projects/airplaytv/fireos:native/airplay_audio.BUILD.bazel"), "BUILD.bazel")
 
 airplay_audio = repository_rule(implementation = _sources)

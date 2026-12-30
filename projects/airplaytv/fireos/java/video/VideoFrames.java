@@ -1,19 +1,19 @@
 package com.ayush0624.airplaytv.video;
 
 /** AVC startup and output polling policy for the Fire TV decoder. */
-final class VideoFrames {
+public final class VideoFrames {
     private VideoFrames() {}
 
     // Check more often in the first half of a 60 Hz interval, then back off
     // while the sender is idle.
-    static int pollDelay(long ageMs) {
+    public static int pollDelay(long ageMs) {
         if (ageMs >= 16) return 4;
         return ageMs < 8 ? 1 : 2;
     }
 
     // Accept a sequence parameter set (SPS) or IDR slice anywhere in the
     // Annex B access unit so the decoder can start with its reference data.
-    static boolean hasKeyframe(byte[] data) {
+    public static boolean hasKeyframe(byte[] data) {
         for (int i = 2; i + 1 < data.length; i++) {
             if (data[i] == 1 && data[i - 1] == 0 && data[i - 2] == 0) {
                 int type = data[i + 1] & 31;

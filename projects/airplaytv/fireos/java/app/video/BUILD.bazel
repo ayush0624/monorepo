@@ -1,0 +1,11 @@
+load("//bazel/android:defs.bzl", "android_library")
+
+android_library(
+    name = "video",
+    srcs = ["MirrorDecoder.java"],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//projects/airplaytv/fireos/java/video",
+        "@androidsdk//:sdk",
+    ],
+)

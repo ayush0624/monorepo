@@ -1,4 +1,4 @@
-package com.ayush0624.airplaytv.ui;
+package com.ayush0624.airplaytv.app.ui;
 
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
@@ -8,6 +8,8 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import com.ayush0624.airplaytv.ui.PictureSize;
 
 /** TV-local settings. Preview on the existing surface without renegotiating the stream. */
 public final class PictureControls {

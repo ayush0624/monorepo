@@ -1,0 +1,14 @@
+load("//bazel/android:defs.bzl", "android_library")
+
+android_library(
+    name = "ui",
+    srcs = [
+        "Backdrop.java",
+        "PictureControls.java",
+    ],
+    visibility = ["//:__subpackages__"],
+    deps = [
+        "//projects/airplaytv/fireos/java/ui",
+        "@androidsdk//:sdk",
+    ],
+)
