@@ -51,7 +51,7 @@ func (s *GenerationSuite) TestChildTestInheritsOnlyRunfiles() {
 }
 
 func (s *GenerationSuite) TestExplicitDataAndLinkedRunfilesAreMerged() {
-	s.ElementsMatch([]string{"brew", "data"}, s.plugin.KnownDirectives())
+	s.ElementsMatch([]string{"brew", "data", "android_apk"}, s.plugin.KnownDirectives())
 	file, err := rule.LoadData("BUILD.bazel", "cli", []byte(`# gazelle:brew install :cli as demo
 # gazelle:brew link_runfiles :cli @tools//:helper, @tools//:second
 # gazelle:data :cli config.json @tools//:helper

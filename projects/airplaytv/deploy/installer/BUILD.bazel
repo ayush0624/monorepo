@@ -1,0 +1,26 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "installer",
+    srcs = [
+        "apk.go",
+        "installer.go",
+        "signing.go",
+    ],
+    importpath = "github.com/ayush0624/monorepo/projects/airplaytv/deploy/installer",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//common/go/runfiles",
+        "@com_github_spf13_cobra//:cobra",
+    ],
+)
+
+go_test(
+    name = "installer_test",
+    srcs = ["installer_test.go"],
+    embed = [":installer"],
+    deps = [
+        "@com_github_spf13_cobra//:cobra",
+        "@com_github_stretchr_testify//suite",
+    ],
+)

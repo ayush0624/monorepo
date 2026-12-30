@@ -1,0 +1,25 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+# gazelle:data :deploy @androidsdk//:apksigner @androidsdk//:platform-tools/adb //projects/airplaytv/fireos:receiver
+
+go_library(
+    name = "deploy_lib",
+    srcs = ["main.go"],
+    importpath = "github.com/ayush0624/monorepo/projects/airplaytv/deploy",
+    visibility = ["//visibility:private"],
+    deps = [
+        "//common/go/runfiles",
+        "//projects/airplaytv/deploy/installer",
+    ],
+)
+
+go_binary(
+    name = "deploy",
+    data = [
+        "//projects/airplaytv/fireos:receiver",
+        "@androidsdk//:apksigner",
+        "@androidsdk//:platform-tools/adb",
+    ],
+    embed = [":deploy_lib"],
+    visibility = ["//visibility:public"],
+)

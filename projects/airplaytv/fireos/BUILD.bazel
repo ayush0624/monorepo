@@ -1,0 +1,11 @@
+load("//bazel/android:defs.bzl", "android_apk")
+
+# gazelle:android_apk receiver com.ayush0624.airplaytv AndroidManifest.xml MainActivity.java
+
+android_apk(
+    name = "receiver",
+    srcs = ["MainActivity.java"],
+    custom_package = "com.ayush0624.airplaytv",
+    manifest = "AndroidManifest.xml",
+    visibility = ["//visibility:public"],
+)

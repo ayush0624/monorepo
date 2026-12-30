@@ -65,6 +65,8 @@ func (s *RunfilesSuite) TestBinaryRunsWithArguments() {
 	cmd, err := Binary("test", "-test.run=^$")
 	s.Require().NoError(err)
 	s.Require().Equal([]string{filepath.Join(s.root, "test"), "-test.run=^$"}, cmd.Args)
+	s.Contains(cmd.Env, "JAVA_RUNFILES="+s.root)
+	s.Contains(cmd.Env, "RUNFILES_DIR="+s.root)
 	s.NoError(cmd.Run())
 }
 

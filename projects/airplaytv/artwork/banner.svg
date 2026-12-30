@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="360">
+  <defs>
+    <radialGradient id="night" cx=".25" cy=".04" r="1"><stop stop-color="#1a3760"/><stop offset="1" stop-color="#080e24"/></radialGradient>
+    <linearGradient id="wave"><stop stop-color="#13d2fc"/><stop offset=".6" stop-color="#7674ff"/><stop offset="1" stop-color="#e691ff"/></linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#night)"/>
+  <g stroke="url(#wave)" stroke-width="2" fill="none" opacity=".44">
+    <path d="M-10 278C180 442 414 170 650 305"/>
+    <path d="M-10 300C210 420 424 210 650 274" opacity=".7"/>
+    <path d="M-10 320C205 397 485 247 650 245" opacity=".42"/>
+  </g>
+  <g transform="translate(55 103) scale(.625)">
+  <defs>
+    <linearGradient id="sky" x2=".85" y2="1">
+      <stop stop-color="#a0fff0"/><stop offset=".45" stop-color="#33e0f4"/><stop offset="1" stop-color="#2971ff"/>
+    </linearGradient>
+    <linearGradient id="fold" x2="0" y2="1">
+      <stop stop-color="#4338da"/><stop offset=".5" stop-color="#8762ff"/><stop offset="1" stop-color="#f397ff"/>
+    </linearGradient>
+    <linearGradient id="beam" x2="1" y2=".15">
+      <stop stop-color="#8cfbd7"/><stop offset="1" stop-color="#13a6ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M28 192 103 48Q113 29 131 30Q148 30 157 48L229 191Q235 206 219 206H184L133 100Q130 94 127 100L84 184Q73 206 49 206H37Q21 206 28 192Z"/>
+  <path fill="url(#fold)" d="M131 30Q148 30 157 48L229 191Q235 206 219 206H184L112 57Q103 38 122 31Q126 30 131 30Z"/>
+  <path fill="url(#beam)" d="M109 152Q109 143 118 148L155 169Q163 174 155 179L118 201Q109 206 109 196Z"/>
+</g>
+  <text x="224" y="204" font-family="Helvetica Neue, sans-serif" font-weight="bold" font-size="78" letter-spacing="-3" fill="#f2f8ff">AirPlay<tspan fill="#61e5fa">TV</tspan></text>
+</svg>
